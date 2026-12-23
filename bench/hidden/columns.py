@@ -33,7 +33,7 @@ class Column:
 
 
 def build_unit(rng, unit, rows, is_csv):
-    """Draws again until the affected rows meet the spec (enough rows, 20 different values)."""
+    """Draws again until the affected rows meet the spec (enough rows and different values)."""
     build = pick_builder(unit)
     for _ in range(300):
         columns = build(rng, unit, rows, is_csv)
@@ -77,7 +77,8 @@ def acceptable(column, case, rows):
             return False
         if case == "too_few":
             continue
-        if not exempt and len(set(old.tolist())) < 20:
+        # The spec asks for 20. With 21 the column can never pass for a mapping of 20 codes.
+        if not exempt and len(set(old.tolist())) < 21:
             return False
         if cause.rule == "time_shift" and case != "lookalike" and not both_seasons(old):
             return False
@@ -95,8 +96,12 @@ def both_seasons(times):
 # ---------------------------------------------------------------- planting
 
 
-def plant(rng, kind, base, causes, case, rows, missing=None):
-    """Applies one or two causes to the base values as the case asks."""
+def plant(rng, kind, base, causes, case, rows, missing=None, gaps=None):
+    """Applies one or two causes to the base values as the case asks.
+
+    missing: rows without a value on both sides. gaps: rows without one on the old and on
+    the new side only; drawn here if the case needs them and they are not given.
+    """
     n = rows.total
     missing = np.zeros(n, bool) if missing is None else missing
     column = Column(kind, base, base, missing.copy(), missing.copy(), causes)
@@ -124,7 +129,11 @@ def plant(rng, kind, base, causes, case, rows, missing=None):
     if case == "easy":
         replace_some(rng, column, rows)
     if case == "missing_values":
-        drop_one_sided(rng, column, missing, rows)
+        gone_old, gone_new = gaps or draw_gaps(rng, missing, rows)
+        column.old_missing[gone_old] = True
+        column.new_missing[gone_new] = True
+        for mask in column.affected:
+            mask[gone_old] = mask[gone_new] = False
     return column
 
 
@@ -206,15 +215,12 @@ def both_missing(rng, case, rows):
     return exact_share(rng, rng.uniform(0.11, 0.39), rows)
 
 
-def drop_one_sided(rng, column, missing, rows):
-    """1 to 3% of rows become missing or stop being missing."""
+def draw_gaps(rng, missing, rows):
+    """1 to 3% of rows that stop being missing (no old value) or become missing (no new value)."""
     present = np.flatnonzero(~missing[: rows.common])
     chosen = rng.choice(present, round(rng.uniform(0.011, 0.029) * rows.common), replace=False)
     is_new = rng.random(len(chosen)) < rng.uniform(0.2, 0.8)
-    column.new_missing[chosen[is_new]] = True
-    column.old_missing[chosen[~is_new]] = True
-    for mask in column.affected:
-        mask[chosen] = False
+    return chosen[~is_new], chosen[is_new]
 
 
 def odd_rows(rng, rows):
@@ -603,7 +609,8 @@ def draw_mapping(rng, k):
             old, new = (rng.choice(np.arange(1, top + 1), k, replace=False).tolist() for _ in range(2))
             mapping = dict(zip(old, new))
         else:
-            old, new = ([made_up_code(rng, pattern) for _ in range(k)] for pattern in rng.choice(["A9", "AA", "A99", "9A", "AAA"], 2))
+            patterns = rng.choice(["A9", "AA", "A99", "9A", "AAA"], 2)
+            old, new = ([made_up_code(rng, pattern) for _ in range(k)] for pattern in patterns)
             mapping = dict(zip(old, new))
         if len(mapping) == k and len(set(mapping.values())) == k and only_a_mapping(mapping):
             return mapping
@@ -733,12 +740,14 @@ def swapped_pair(rng, unit, rows, is_csv):
         chosen = different & (rng.random(rows.total) < rng.uniform(0.18, 0.42))
     else:
         chosen = choose_rows(rng, different, unit.case, rows)
+    # The same gaps in both columns, so that every swapped value can be found in the other one.
+    gaps = draw_gaps(rng, missing, rows)
     columns = []
     for kind, base, other in [(kinds[0], first, second), (kinds[1], second, first)]:
         causes = [c.swapped_with(other, chosen.copy())]
         if unit.case == "two_causes":
             causes.append(c.day_month_swap())
-        columns.append(plant(rng, kind, base, causes, unit.case, rows, missing))
+        columns.append(plant(rng, kind, base, causes, unit.case, rows, missing, gaps))
     columns[0].partner, columns[1].partner = columns[1], columns[0]
     return columns
 
