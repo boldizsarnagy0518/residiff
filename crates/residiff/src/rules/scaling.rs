@@ -30,7 +30,15 @@ pub fn propose(changes: &[Change]) -> Vec<Box<dyn Rule>> {
         let Some(rule) = best_factor(&left) else {
             break;
         };
+        let explained = changes.iter().filter(|(a, b)| rule.explains(a, b)).count();
+        let before = left.len();
         left.retain(|(old, new)| !rule.explains(old, new));
+        let newly_explained = before - left.len();
+        // With results in whole numbers, 0.382 can fit nearly every row that 0.3937 fits. Such a loose
+        // copy of an earlier factor is not a second cause.
+        if explained > 2 * newly_explained {
+            break;
+        }
         rules.push(rule);
     }
     worth_testing(rules, changes)
@@ -275,6 +283,23 @@ mod tests {
         let rules = propose(&changes);
         assert_eq!(rules.len(), 1);
         assert_eq!(rules[0].describe(), "multiplied by 1.27");
+    }
+
+    #[test]
+    fn a_loose_copy_of_the_first_factor_is_not_a_second_one() {
+        let mut changes: Vec<Change> = (0..200)
+            .map(|i| f64::from(i % 10 + 1))
+            .map(|new| {
+                (
+                    Value::Float((new * 254.0).round() / 100.0),
+                    Value::Float(new),
+                )
+            })
+            .collect();
+        for i in 0..5 {
+            changes.push((Value::Float(7.62), Value::Float(2.8 + f64::from(i) / 100.0)));
+        }
+        assert_eq!(propose(&changes).len(), 1);
     }
 
     #[test]
