@@ -41,10 +41,24 @@ impl Cleanup {
 
 /// Reduces every run of spaces between words to one space. Spaces at the edges stay.
 fn single_inner_spaces(text: &str) -> String {
+    let (left, right) = edges(text);
     let words: Vec<&str> = text.split_whitespace().collect();
-    let left = &text[..text.len() - text.trim_start().len()];
-    let right = &text[text.trim_end().len().max(left.len())..];
     format!("{left}{}{right}", words.join(" "))
+}
+
+/// The spaces before the first and after the last word. For a text without words, all of it is "before".
+fn edges(text: &str) -> (&str, &str) {
+    let left = text.len() - text.trim_start().len();
+    let right = text.trim_end().len().max(left);
+    (&text[..left], &text[right..])
+}
+
+/// Some programs reduce the runs at the edges to one space as well. That is the same cleanup.
+fn also_single_at_the_edges(text: &str) -> String {
+    let one = |spaces: &str| if spaces.is_empty() { "" } else { " " };
+    let (left, right) = edges(text);
+    let words: Vec<&str> = text.split_whitespace().collect();
+    format!("{}{}{}", one(left), words.join(" "), one(right))
 }
 
 impl Rule for Cleanup {
@@ -75,7 +89,11 @@ impl Rule for Cleanup {
     fn explains(&self, old: &Value, new: &Value) -> bool {
         let (before, after) = self.side.before_and_after(old, new);
         match (before.as_text(), after.as_text()) {
-            (Some(before), Some(after)) => self.apply(before) == after,
+            (Some(before), Some(after)) => {
+                self.apply(before) == after
+                    || (matches!(self.kind, Kind::Inner)
+                        && also_single_at_the_edges(before) == after)
+            }
             _ => false,
         }
     }
@@ -95,6 +113,19 @@ mod tests {
             side: Side::New,
         }
         .apply(text)
+    }
+
+    #[test]
+    fn inner_spaces_with_and_without_the_edges() {
+        let rule = Cleanup {
+            kind: Kind::Inner,
+            side: Side::New,
+        };
+        let explains =
+            |a: &str, b: &str| rule.explains(&Value::Text(a.into()), &Value::Text(b.into()));
+        assert!(explains("  a  b ", "  a b "));
+        assert!(explains("  a  b ", " a b "));
+        assert!(!explains("  a  b ", "a b"));
     }
 
     #[test]
