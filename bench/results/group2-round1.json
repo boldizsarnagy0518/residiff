@@ -1,0 +1,757 @@
+{
+ "false_explanations": {
+  "successes": 0,
+  "total": 1000,
+  "rate": 0.0,
+  "low": 2.1601063851133708e-19,
+  "high": 0.0038267585456940676
+ },
+ "too_few_rows_explained": {
+  "successes": 0,
+  "total": 100,
+  "rate": 0.0,
+  "low": 0.0,
+  "high": 0.03699349876899627
+ },
+ "exact_type": {
+  "successes": 0,
+  "total": 0,
+  "rate": null,
+  "low": 0.0,
+  "high": 1.0
+ },
+ "rules": {
+  "whitespace_case": {
+   "all": {
+    "planted": 0,
+    "correct": 0,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 4,
+    "precision": {
+     "successes": 0,
+     "total": 4,
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.4898908403969213
+    },
+    "recall": {
+     "successes": 0,
+     "total": 0,
+     "rate": null,
+     "low": 0.0,
+     "high": 1.0
+    }
+   },
+   "easy": {
+    "planted": 0,
+    "correct": 0,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 0,
+     "total": 0,
+     "rate": null,
+     "low": 0.0,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 0,
+     "total": 0,
+     "rate": null,
+     "low": 0.0,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 0,
+    "correct": 0,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 4,
+    "precision": {
+     "successes": 0,
+     "total": 4,
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.4898908403969213
+    },
+    "recall": {
+     "successes": 0,
+     "total": 0,
+     "rate": null,
+     "low": 0.0,
+     "high": 1.0
+    }
+   },
+   "cases": {}
+  },
+  "day_month_swap": {
+   "all": {
+    "planted": 250,
+    "correct": 250,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 250,
+     "total": 250,
+     "rate": 1.0,
+     "low": 0.9848667002694291,
+     "high": 0.9999999999999998
+    },
+    "recall": {
+     "successes": 250,
+     "total": 250,
+     "rate": 1.0,
+     "low": 0.9848667002694291,
+     "high": 0.9999999999999998
+    }
+   },
+   "easy": {
+    "planted": 150,
+    "correct": 150,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 100,
+    "correct": 100,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 100,
+     "total": 100,
+     "rate": 1.0,
+     "low": 0.9630065012310038,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 100,
+     "total": 100,
+     "rate": 1.0,
+     "low": 0.9630065012310038,
+     "high": 1.0
+    }
+   },
+   "cases": {
+    "easy": {
+     "correct": 150
+    },
+    "partial": {
+     "correct": 20
+    },
+    "missing_values": {
+     "correct": 20
+    },
+    "lookalike": {
+     "correct": 20
+    },
+    "two_causes": {
+     "correct": 20
+    },
+    "few_rows": {
+     "correct": 20
+    }
+   }
+  },
+  "float32_cast": {
+   "all": {
+    "planted": 250,
+    "correct": 250,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 250,
+     "total": 250,
+     "rate": 1.0,
+     "low": 0.9848667002694291,
+     "high": 0.9999999999999998
+    },
+    "recall": {
+     "successes": 250,
+     "total": 250,
+     "rate": 1.0,
+     "low": 0.9848667002694291,
+     "high": 0.9999999999999998
+    }
+   },
+   "easy": {
+    "planted": 150,
+    "correct": 150,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 100,
+    "correct": 100,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 100,
+     "total": 100,
+     "rate": 1.0,
+     "low": 0.9630065012310038,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 100,
+     "total": 100,
+     "rate": 1.0,
+     "low": 0.9630065012310038,
+     "high": 1.0
+    }
+   },
+   "cases": {
+    "easy": {
+     "correct": 150
+    },
+    "partial": {
+     "correct": 30
+    },
+    "two_causes": {
+     "correct": 20
+    },
+    "missing_values": {
+     "correct": 20
+    },
+    "few_rows": {
+     "correct": 30
+    }
+   }
+  },
+  "sign_flip": {
+   "all": {
+    "planted": 250,
+    "correct": 250,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 250,
+     "total": 250,
+     "rate": 1.0,
+     "low": 0.9848667002694291,
+     "high": 0.9999999999999998
+    },
+    "recall": {
+     "successes": 250,
+     "total": 250,
+     "rate": 1.0,
+     "low": 0.9848667002694291,
+     "high": 0.9999999999999998
+    }
+   },
+   "easy": {
+    "planted": 150,
+    "correct": 150,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 100,
+    "correct": 100,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 100,
+     "total": 100,
+     "rate": 1.0,
+     "low": 0.9630065012310038,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 100,
+     "total": 100,
+     "rate": 1.0,
+     "low": 0.9630065012310038,
+     "high": 1.0
+    }
+   },
+   "cases": {
+    "easy": {
+     "correct": 150
+    },
+    "few_rows": {
+     "correct": 30
+    },
+    "two_causes": {
+     "correct": 20
+    },
+    "partial": {
+     "correct": 30
+    },
+    "missing_values": {
+     "correct": 20
+    }
+   }
+  },
+  "unicode": {
+   "all": {
+    "planted": 250,
+    "correct": 250,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 250,
+     "total": 250,
+     "rate": 1.0,
+     "low": 0.9848667002694291,
+     "high": 0.9999999999999998
+    },
+    "recall": {
+     "successes": 250,
+     "total": 250,
+     "rate": 1.0,
+     "low": 0.9848667002694291,
+     "high": 0.9999999999999998
+    }
+   },
+   "easy": {
+    "planted": 150,
+    "correct": 150,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 100,
+    "correct": 100,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 100,
+     "total": 100,
+     "rate": 1.0,
+     "low": 0.9630065012310038,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 100,
+     "total": 100,
+     "rate": 1.0,
+     "low": 0.9630065012310038,
+     "high": 1.0
+    }
+   },
+   "cases": {
+    "easy": {
+     "correct": 150
+    },
+    "two_causes": {
+     "correct": 20
+    },
+    "few_rows": {
+     "correct": 30
+    },
+    "partial": {
+     "correct": 30
+    },
+    "missing_values": {
+     "correct": 20
+    }
+   }
+  },
+  "wrong_encoding": {
+   "all": {
+    "planted": 250,
+    "correct": 249,
+    "ambiguous": 0,
+    "missed": 1,
+    "wrong": 0,
+    "precision": {
+     "successes": 249,
+     "total": 249,
+     "rate": 1.0,
+     "low": 0.9848068473489568,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 249,
+     "total": 250,
+     "rate": 0.996,
+     "low": 0.977694214193536,
+     "high": 0.9992935524737376
+    }
+   },
+   "easy": {
+    "planted": 150,
+    "correct": 150,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 100,
+    "correct": 99,
+    "ambiguous": 0,
+    "missed": 1,
+    "wrong": 0,
+    "precision": {
+     "successes": 99,
+     "total": 99,
+     "rate": 1.0,
+     "low": 0.9626467873649093,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 99,
+     "total": 100,
+     "rate": 0.99,
+     "low": 0.9455138032509934,
+     "high": 0.9982325679553906
+    }
+   },
+   "cases": {
+    "partial": {
+     "correct": 29,
+     "missed": 1
+    },
+    "two_causes": {
+     "correct": 20
+    },
+    "few_rows": {
+     "correct": 30
+    },
+    "easy": {
+     "correct": 150
+    },
+    "missing_values": {
+     "correct": 20
+    }
+   }
+  },
+  "null_equivalent": {
+   "all": {
+    "planted": 250,
+    "correct": 246,
+    "ambiguous": 0,
+    "missed": 4,
+    "wrong": 0,
+    "precision": {
+     "successes": 246,
+     "total": 246,
+     "rate": 1.0,
+     "low": 0.9846244138242839,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 246,
+     "total": 250,
+     "rate": 0.984,
+     "low": 0.9595901903879592,
+     "high": 0.9937607754728484
+    }
+   },
+   "easy": {
+    "planted": 150,
+    "correct": 150,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 100,
+    "correct": 96,
+    "ambiguous": 0,
+    "missed": 4,
+    "wrong": 0,
+    "precision": {
+     "successes": 96,
+     "total": 96,
+     "rate": 1.0,
+     "low": 0.9615244115586972,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 96,
+     "total": 100,
+     "rate": 0.96,
+     "low": 0.9016292850152787,
+     "high": 0.9843366961172447
+    }
+   },
+   "cases": {
+    "easy": {
+     "correct": 150
+    },
+    "partial": {
+     "correct": 30
+    },
+    "missing_values": {
+     "correct": 16,
+     "missed": 4
+    },
+    "few_rows": {
+     "correct": 30
+    },
+    "two_causes": {
+     "correct": 20
+    }
+   }
+  },
+  "value_mapping": {
+   "all": {
+    "planted": 250,
+    "correct": 245,
+    "ambiguous": 1,
+    "missed": 4,
+    "wrong": 1,
+    "precision": {
+     "successes": 245,
+     "total": 246,
+     "rate": 0.9959349593495935,
+     "low": 0.9773372775452005,
+     "high": 0.9992820597439269
+    },
+    "recall": {
+     "successes": 245,
+     "total": 250,
+     "rate": 0.98,
+     "low": 0.9540443565884346,
+     "high": 0.9914276756702175
+    }
+   },
+   "easy": {
+    "planted": 150,
+    "correct": 150,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 100,
+    "correct": 95,
+    "ambiguous": 1,
+    "missed": 4,
+    "wrong": 1,
+    "precision": {
+     "successes": 95,
+     "total": 96,
+     "rate": 0.9895833333333334,
+     "low": 0.9433338231810274,
+     "high": 0.9981588298035302
+    },
+    "recall": {
+     "successes": 95,
+     "total": 100,
+     "rate": 0.95,
+     "low": 0.8882495301258955,
+     "high": 0.9784563209820079
+    }
+   },
+   "cases": {
+    "few_rows": {
+     "correct": 20
+    },
+    "lookalike": {
+     "correct": 15,
+     "missed": 4,
+     "ambiguous": 1
+    },
+    "easy": {
+     "correct": 150
+    },
+    "missing_values": {
+     "correct": 20
+    },
+    "two_causes": {
+     "correct": 20
+    },
+    "partial": {
+     "correct": 20
+    }
+   }
+  },
+  "swapped_columns": {
+   "all": {
+    "planted": 250,
+    "correct": 250,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 250,
+     "total": 250,
+     "rate": 1.0,
+     "low": 0.9848667002694291,
+     "high": 0.9999999999999998
+    },
+    "recall": {
+     "successes": 250,
+     "total": 250,
+     "rate": 1.0,
+     "low": 0.9848667002694291,
+     "high": 0.9999999999999998
+    }
+   },
+   "easy": {
+    "planted": 150,
+    "correct": 150,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 150,
+     "total": 150,
+     "rate": 1.0,
+     "low": 0.9750297552478355,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 100,
+    "correct": 100,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 100,
+     "total": 100,
+     "rate": 1.0,
+     "low": 0.9630065012310038,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 100,
+     "total": 100,
+     "rate": 1.0,
+     "low": 0.9630065012310038,
+     "high": 1.0
+    }
+   },
+   "cases": {
+    "easy": {
+     "correct": 150
+    },
+    "partial": {
+     "correct": 30
+    },
+    "missing_values": {
+     "correct": 20
+    },
+    "few_rows": {
+     "correct": 30
+    },
+    "two_causes": {
+     "correct": 20
+    }
+   }
+  }
+ }
+}
