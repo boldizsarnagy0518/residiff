@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/residiff", "crates/residiff-cli"]
+members = ["crates/residiff", "crates/residiff-cli", "crates/residiff-python"]
+# `cargo build` leaves out the Python module, because that one needs an installed Python.
+default-members = ["crates/residiff", "crates/residiff-cli"]
 
 [workspace.package]
 version = "0.1.0"

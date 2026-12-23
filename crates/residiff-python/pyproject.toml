@@ -1,0 +1,9 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "residiff"
+version = "0.1.0"
+description = "Compares two tables and shows which changes no systematic rule explains"
+requires-python = ">=3.10"

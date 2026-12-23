@@ -1,0 +1,28 @@
+[package]
+name = "residiff-python"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "residiff"
+# A library that Python can load.
+crate-type = ["cdylib"]
+# The core crate has the same name, and this one has no Rust documentation of its own.
+doc = false
+test = false
+
+[dependencies]
+# The `package` name differs from the name used in the code, because this library is called residiff too.
+residiff_core = { package = "residiff", path = "../residiff" }
+# The bridge to Python. abi3 makes one build work for every Python version from 3.10 on.
+pyo3 = { version = "0.27", features = ["abi3-py310"] }
+
+# The macros of PyO3 write unsafe code, so `forbid` as in the other crates is not possible here. With
+# `deny`, unsafe code written by hand is still an error.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
