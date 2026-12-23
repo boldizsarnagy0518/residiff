@@ -1,0 +1,31 @@
+[package]
+name = "residiff"
+description = "Compare two tables by key and show which changes remain unexplained"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# Reads Parquet files as Arrow record batches. Only the common compression codecs are enabled.
+parquet = { version = "60", default-features = false, features = ["arrow", "snap", "zstd", "flate2-rust_backend"] }
+arrow = { version = "60", default-features = false }
+# Reads CSV files correctly, including quoted fields with commas and line breaks.
+csv = "1.4"
+# Time zone data and calendar arithmetic, for daylight-saving rules.
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+# Turns the report into JSON.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Writes error types without boilerplate.
+thiserror = "2"
+# Temporary files that are deleted even if the program stops early.
+tempfile = "3"
+# A fast hash with the same result on every run, for splitting rows by key.
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+
+[dev-dependencies]
+proptest = "1"

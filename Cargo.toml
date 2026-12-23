@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["crates/residiff", "crates/residiff-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+
+# Tests and the program both use this profile (`cargo test --release`), so the dependencies are
+# compiled only once.
+[profile.release]
+# A number that overflows stops the program. For a tool that counts, that is better than a wrong count.
+overflow-checks = true

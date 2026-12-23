@@ -1,0 +1,19 @@
+[package]
+name = "residiff-cli"
+description = "Command line for residiff"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "residiff"
+path = "src/main.rs"
+
+[dependencies]
+residiff = { path = "../residiff" }
+# Parses command-line options and writes the help text.
+clap = { version = "4", features = ["derive"] }
