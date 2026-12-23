@@ -1,0 +1,140 @@
+NOTES ON THE HIDDEN SET
+
+The author of the detection rules should not read this file, or anything else in this
+folder, before the first freeze.
+
+
+HOW TO RUN
+
+    python generate.py --group 1 --seed 123 --out DIR     DIR must be new or empty
+    python check.py DIR                                   ends with PASS or FAIL
+
+The seed may be decimal or hexadecimal with 0x in front. For the freeze: 0x followed by the
+first 8 hex digits of the freeze commit. 0x is needed, because eight hex digits without a
+letter would also be a valid decimal number.
+
+The data depends on the seed, the group and the versions of numpy, pyarrow and tzdata.
+bench/requirements.txt does not pin versions. The files were tested with Python 3.12.10,
+numpy 2.5.5, pyarrow 27.0.0 and tzdata 2026.6.
+
+
+FILES
+
+    plan.py      what is planted and how often (the case table of the spec)
+    values.py    realistic base data, knows nothing about errors
+    causes.py    the planted errors
+    columns.py   builds one column for one planned case
+    files.py     writes CSV and Parquet
+    generate.py  command line, tables, labels
+    check.py     tests the files on disk, shares no code with the rest
+
+
+WHERE THE SPEC WAS UNCLEAR, AND HOW IT WAS READ
+
+ 1. unicode, nfc and nfd. Converting the new file to nfc and converting the old file to nfd
+    can give exactly the same two columns, so the label would be a coin toss. To make the
+    label decidable, some accented rows have the target form in both files from the start.
+    The labelled reading then has fewer exceptions than the opposite one; check.py tests
+    this. In few_rows and partial most rows already have the target form.
+    A tool that looks only at the changed rows still cannot tell the two readings apart.
+    If unicode scores badly in the first round, look here first.
+
+ 2. upper and lower have the same problem when one file is all upper case and the other all
+    lower case. The base text always has both cases, so it does not arise.
+
+ 3. "Every case is separable" for time_shift. Adding one hour only in summer changes summer
+    rows only. If just some rows are affected, all changed rows lie in one season and a
+    constant shift explains them equally well. So few_rows, partial, two_causes and too_few
+    use only conversions that move both seasons. Outside the lookalikes at least 5 affected
+    rows lie in each season.
+
+ 4. swapped_columns. "One label on each column" is read as one instance per column: 125 swaps
+    make 250 instances. In two_causes both columns of a swap have a second cause. With missing
+    values both columns are missing in the same rows, and the 1 to 3% that become or stop
+    being missing are also the same rows, so every swapped value can be found again.
+
+ 5. null_equivalent with missing_values. The rule replaces missing values, yet 10 to 40% must
+    stay missing on both sides. So these columns have both: rows that stay missing on both
+    sides, further missing rows (5 to 30%) that get the token, and the 1 to 3%.
+
+ 6. null_equivalent in CSV. About a third of the CSV columns with N/A, NULL or - are columns
+    of numbers or dates, because that is where such tokens usually turn up. In Parquet the
+    text tokens only occur in text columns, since types are the same in both files.
+    The token 1900-01-01 in a timestamp column is written 1900-01-01 00:00:00.
+
+ 7. Label of a too_few column. The spec says planted is empty for noise and has two entries
+    for two_causes, and says nothing about too_few. It has one entry, naming the rule that was
+    applied. A scorer must not count these as planted instances.
+
+ 8. Name of Latin-1 in the label: "latin-1", like the other two names in lower case.
+
+ 9. Bytes that Windows-1252 or Windows-1250 does not define are read differently by different
+    tools. Such values are not used in wrong_encoding columns.
+
+10. "20 different old values" is counted in the old file, also when the rule was applied to
+    the old file. The generator asks for 21, so that no other rule can pass for a
+    value_mapping of 20 codes. A column that has value_mapping or null_equivalent as one of
+    two causes is treated as an exception.
+
+11. value_mapping with two causes. The only partner that fits a column of a few codes and keeps
+    rule 10 for the partner is null_equivalent. This fixes the other pairs: day_month_swap goes
+    with swapped_columns, float32_cast with sign_flip, unicode and wrong_encoding with each
+    other or with another kind of the same rule.
+
+12. two_causes says nothing about the total. Here all eligible rows are affected, unless the
+    larger cause had to be reduced so that the smaller one has at least 25%.
+
+13. "1 to 3% of rows exist on one side only". Each file has 20 to 29 rows of its own. That is
+    1 to 3% of one table and also of all rows together.
+
+14. Rounding halves. Not specified. About 60% of the columns round halves away from zero, the
+    rest to the even digit, both on the decimal form of the number.
+
+15. Truncation of numbers cuts toward zero, also below zero, as the lookalike table implies.
+
+16. Scaling. "Rounded to the decimals of the old column" needs an old column with a definite
+    number of decimals, so columns in full precision are only used for products in full. All
+    20 lookalikes are rounded (a constant offset cannot fit nearly as well otherwise), and
+    more of the easy ones are in full, so that the total is half and half. Where the result is
+    rounded, values are large enough for the factor to be visible within 0.1%.
+
+17. Lookalikes of edges and text truncation have spaces only at the end. The second reading is
+    a cut to the best single length.
+
+18. Lookalikes of day_month_swap: "all affected rows have the same day and month" also means
+    the same year here, because leap years would change the distance.
+
+19. Truncated times that look like a constant shift use quarter-hour parts and the units hour
+    and day, so that the shift is one the spec allows for time_shift.
+
+20. value_mapping never uses a mapping that a simpler reading explains (letter case, cutting,
+    a fixed difference or factor) for more than a fifth of the codes, except in the lookalikes.
+    few_rows uses 3 to 8 codes, because 25 rows cannot show 20 codes.
+
+21. Noise. Random amounts keep the number of decimals of the column, and random seconds are only
+    added to times that already have seconds. Otherwise the old file would look rounded or
+    truncated by accident. A drawn shift of 0 hours leaves the row unchanged.
+
+22. Missing values occur only in missing_values, null_equivalent and unchanged columns.
+
+
+WHAT THE BASE DATA IS LIKE
+
+Numbers: skewed, bell-shaped, flat, around zero, with refunds, or a price list with repeated
+values; whole numbers, 1 to 7 decimals, or full precision. Times: 2010 to 2026, over 430 to
+1700 days, evenly or growing, round the clock, in office hours or in the evening; to the
+minute, second, millisecond or microsecond. Text: names, cities, addresses, companies,
+products, notes, e-mail addresses, file paths and serial numbers in 11 languages. Codes: ten
+known code systems, plain numbers and made-up codes. 19 time zones with regular summer time,
+north and south, some with half-hour offsets. Column names in five styles.
+
+
+WHAT CHECK.PY DOES NOT TEST
+
+Whether the data is realistic. That a rule not in the label does not fit by accident is only
+tested for the lookalike pairs, for upper/lower and nfc/nfd, and roughly for noise.
+A float32_cast of a number with few decimals can also be read as rounding of the other file.
+That is what such data really looks like, so it was left in.
+
+To see that the checker is not blind, 717 wrong labels and damaged columns were tried (other
+params, other side, flipped separable, moved values). All were reported.
