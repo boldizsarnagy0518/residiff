@@ -13,7 +13,6 @@ ZONES = [
     "America/Los_Angeles", "America/Sao_Paulo", "Australia/Sydney", "Pacific/Auckland",
 ]
 DST_ZONES = [z for z in ZONES if z != "America/Sao_Paulo"]
-YEAR = (dt.datetime(2025, 1, 1), dt.datetime(2026, 7, 1))
 FACTORS = [10, 100, 1000, 0.1, 0.01, 0.001, 1.27, 0.27, 1.1, 1.05, 0.9, 0.85, 2.54, 0.3937, 1.609344, 0.45359237, 60, 1 / 60, 1.0837, 1.8]
 
 
@@ -93,7 +92,8 @@ def whitespace_case(rng, applied_to, kind=None):
 # --- Columns to apply them to ---
 
 def times(rng, rows, micros=False):
-    start = YEAR[0] + dt.timedelta(days=rng.randrange(100))
+    # A wide range of years, because the rules for summer time changed: Egypt had none from 2015 to 2022.
+    start = dt.datetime(2010, 1, 1) + dt.timedelta(days=rng.randrange(14 * 365))
     end = start + dt.timedelta(days=rng.randint(370, 900))
     values = [time_between(rng, start, end) for _ in range(rows)]
     return [t.replace(microsecond=rng.randrange(1, 10**6)) for t in values] if micros else values
