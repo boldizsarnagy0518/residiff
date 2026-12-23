@@ -79,7 +79,7 @@ def score_column(label: dict, explanations: list[dict]) -> tuple[list[str], list
     return outcomes, wrong
 
 
-def run_pair(program: str, folder: Path) -> dict[str, list[dict]]:
+def run_pair(program: Path, folder: Path) -> dict[str, list[dict]]:
     """Runs residiff on one pair and returns the explanations per column."""
     old = next(folder.glob("old.*"))
     new = next(folder.glob("new.*"))
@@ -100,7 +100,7 @@ def rate(successes: int, total: int) -> dict:
     }
 
 
-def score(folder: Path, program: str, show_misses: int) -> dict:
+def score(folder: Path, program: Path, show_misses: int) -> dict:
     labels = json.loads((folder / "labels.json").read_text(encoding="utf-8"))
     pairs = sorted({label["pair"] for label in labels})
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -235,13 +235,13 @@ def to_markdown(result: dict) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--residiff", required=True)
+    parser.add_argument("--residiff", type=Path, required=True)
     parser.add_argument("--json", type=Path)
     parser.add_argument("--show-misses", type=int, default=0)
     arguments = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
-    result = score(arguments.folder, arguments.residiff, arguments.show_misses)
+    result = score(arguments.folder, arguments.residiff.resolve(), arguments.show_misses)
     print(to_markdown(result))
     if arguments.json:
         arguments.json.write_text(json.dumps(result, indent=1), encoding="utf-8")
