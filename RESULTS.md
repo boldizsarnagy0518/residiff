@@ -70,6 +70,16 @@ Exact type of time shift: 70.8% in round 1, 97.5% in round 2. Random changes exp
 - The raw files of group 2 list whitespace and case as failed in rounds 1 and 2, because the rule was not planted there and any answer lowers its precision to 0%. The tables above combine both groups.
 - Real data is messier. No table here has two causes in one cell, and every table has 2,000 rows.
 
+### Repeating it
+
+```
+python bench/hidden/generate.py --group 1 --seed 0x2e6abae2 --out DIR
+python bench/score.py DIR --residiff target/release/residiff
+```
+
+This gives round 3 for the first five rules; `--group 2` gives the other eight. The seed is `0x` and the first 8 digits of the freeze commit.
+The data also depends on package versions: Python 3.12.10, numpy 2.5.5, pyarrow 27.0.0 and tzdata 2026.6 were used.
+
 ## 2. Are the differences right?
 
 `bench/check_with_duckdb.py` compares all counts with a DuckDB query that shares no code with residiff: added, removed, changed, changed per column and repeated keys.
