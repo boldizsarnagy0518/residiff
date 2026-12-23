@@ -1,0 +1,22 @@
+[
+ {
+  "files": "csv",
+  "size_mb": 1278,
+  "rows": 5000000,
+  "tool": "residiff",
+  "seconds": [
+   21.98497489991132
+  ],
+  "peak_memory_mb": 200.450048
+ },
+ {
+  "files": "parquet",
+  "size_mb": 704,
+  "rows": 5000000,
+  "tool": "residiff",
+  "seconds": [
+   14.396147199906409
+  ],
+  "peak_memory_mb": 190.328832
+ }
+]
