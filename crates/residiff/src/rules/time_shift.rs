@@ -110,10 +110,9 @@ fn propose_daylight_saving(
     for &standard in standard.iter().filter(|shift| shift.abs() == HOUR) {
         push(Some(standard), Some(0));
     }
-    // All changes in one season, so the shift in the other one is unknown. If that holds for most of a year,
-    // the region had no summer time in those years, as Egypt from 2015 to 2022. Then its clocks
-    // cannot be told from a constant shift, and there is nothing to add.
-    if covers_both_seasons(shifts) {
+    // All changes in one season, so the shift in the other one is unknown. That says something only about
+    // a region that had both seasons in the years of the data.
+    if had_no_seasons(calendar, shifts) {
         return;
     }
     if all_in_standard.is_empty() {
@@ -128,16 +127,26 @@ fn propose_daylight_saving(
     }
 }
 
-/// Is the time from the first to the last change longer than any summer or winter time? A few odd dates
-/// at either end do not count.
-fn covers_both_seasons(shifts: &[(i64, i64)]) -> bool {
+/// Did the clocks of this region stay the same for longer than any summer or winter time, somewhere
+/// between the first and the last change? Egypt, for example, had no summer time from 2015 to 2022.
+fn had_no_seasons(calendar: &Calendar, shifts: &[(i64, i64)]) -> bool {
     let mut times: Vec<i64> = shifts.iter().map(|(old, _)| *old).collect();
     times.sort_unstable();
+    // A few odd dates at either end do not count.
     let odd = times.len() / 100;
-    match (times.get(odd), times.get(times.len() - 1 - odd)) {
-        (Some(first), Some(last)) => last - first > LONGEST_SEASON,
-        _ => false,
+    let (Some(&first), Some(&last)) = (times.get(odd), times.get(times.len() - 1 - odd)) else {
+        return false;
+    };
+    let mut start = first;
+    for (moment, _) in &calendar.changes {
+        if (first..last).contains(moment) {
+            if moment - start > LONGEST_SEASON {
+                return true;
+            }
+            start = *moment;
+        }
     }
+    last - start > LONGEST_SEASON
 }
 
 /// Real zones differ from UTC by quarter hours, and by at most 14 hours.
@@ -432,6 +441,20 @@ mod tests {
         let rules = propose(&three_years(|_| 2 * HOUR));
         let types: Vec<Json> = rules.iter().map(|r| r.params()["type"].clone()).collect();
         assert_eq!(types, ["constant"]);
+    }
+
+    #[test]
+    fn rows_from_one_season_of_several_years_leave_daylight_saving_open() {
+        let eu = calendars().iter().find(|c| c.region == "EU").unwrap();
+        let mut changes = three_years(|_| 2 * HOUR);
+        changes.retain(|(old, _)| eu.season(old.as_micros().unwrap()) == Season::Summer);
+        let rules = propose(&changes);
+        let open = json!({
+            "type": "daylight_saving", "standard_seconds": null, "dst_seconds": 7200
+        });
+        let regions: Vec<_> = rules.iter().filter(|r| r.params() == open).collect();
+        assert!(regions.iter().any(|r| r.variant() == Some("EU")));
+        assert!(!regions.iter().any(|r| r.variant() == Some("Egypt")));
     }
 
     #[test]
