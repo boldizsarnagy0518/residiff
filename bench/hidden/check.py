@@ -81,6 +81,7 @@ def as_is(value):
 
 ISO = re.compile(r"\d{4}-\d\d-\d\d( \d\d:\d\d:\d\d(\.\d{1,6})?)?")
 NUMBER = re.compile(r"-?\d+(\.\d+)?")
+EXPONENT = re.compile(r"-?\d+(\.\d+)?[eE][-+]?\d+")
 
 
 def content_type(values):
@@ -638,8 +639,12 @@ def check_values(label, values, is_csv, say):
     present = [value for value in values if value is not None]
     if "" in present:
         say("empty text")
-    if is_csv and any(re.fullmatch(r"-?\d+(\.\d+)?[eE][-+]?\d+", value) for value in present):
-        say("a number is not written in full")
+    if is_csv:
+        # Only in columns of numbers: a typing mistake can turn a short name into "2e5".
+        short = sum(EXPONENT.fullmatch(value) is not None for value in present)
+        full = sum(NUMBER.fullmatch(value) is not None for value in present)
+        if short and short + full > len(present) / 2:
+            say(f"{short} numbers are not written in full")
     if content_type(present) != "time":
         return
     moments = [as_time(value) for value in present if not str(value).startswith("1900-01-01")]

@@ -73,8 +73,8 @@ WHERE THE SPEC WAS UNCLEAR, AND HOW IT WAS READ
 
 10. "20 different old values" is counted in the old file, also when the rule was applied to
     the old file. The generator asks for 21, so that no other rule can pass for a
-    value_mapping of 20 codes. A column that has value_mapping or null_equivalent as one of two causes is
-    treated as an exception.
+    value_mapping of 20 codes. A column that has value_mapping or null_equivalent as one of
+    two causes is treated as an exception.
 
 11. value_mapping with two causes. The only partner that fits a column of a few codes and keeps
     rule 10 for the partner is null_equivalent. This fixes the other pairs: day_month_swap goes
