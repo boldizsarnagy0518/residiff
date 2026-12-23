@@ -1,0 +1,236 @@
+//! Special files: quoting, missing values, repeated keys, mixed formats, little memory.
+
+use std::fs::File;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use arrow::array::{
+    ArrayRef, Decimal128Array, Float32Array, Float64Array, Int32Array, RecordBatch,
+};
+use arrow::array::{Int64Array, ListArray, StringArray, TimestampMillisecondArray};
+use arrow::datatypes::Int32Type;
+use parquet::arrow::ArrowWriter;
+use residiff::{Error, Options, Report, compare};
+use tempfile::TempDir;
+
+fn write(folder: &TempDir, name: &str, content: &str) -> PathBuf {
+    let path = folder.path().join(name);
+    std::fs::write(&path, content).unwrap();
+    path
+}
+
+fn write_parquet(folder: &TempDir, name: &str, columns: Vec<(&str, ArrayRef)>) -> PathBuf {
+    let path = folder.path().join(name);
+    let batch = RecordBatch::try_from_iter(columns).unwrap();
+    let mut writer =
+        ArrowWriter::try_new(File::create(&path).unwrap(), batch.schema(), None).unwrap();
+    writer.write(&batch).unwrap();
+    writer.close().unwrap();
+    path
+}
+
+fn diff(old: &Path, new: &Path) -> Report {
+    compare(old, new, &["id".to_string()], &Options::default()).unwrap()
+}
+
+fn diff_text(old: &str, new: &str) -> Report {
+    let folder = TempDir::new().unwrap();
+    diff(
+        &write(&folder, "old.csv", old),
+        &write(&folder, "new.csv", new),
+    )
+}
+
+#[test]
+fn quotes_line_breaks_and_byte_order_mark() {
+    let report = diff_text(
+        "\u{feff}id,note\n1,\"a, \"\"b\"\"\nc\"\n2,x\n",
+        "id,note\r\n2,x\r\n1,\"a, \"\"b\"\"\nc\"\r\n",
+    );
+    assert!(report.is_equal(), "{}", report.to_text());
+}
+
+#[test]
+fn numbers_are_compared_as_numbers_but_codes_as_text() {
+    let report = diff_text(
+        "id,n,code\n1,1.50,007\n2,2,008\n",
+        "id,n,code\n1,1.5,7\n2,2.0,008\n",
+    );
+    assert_eq!(report.rows.changed, 1);
+    assert_eq!(report.columns.len(), 1);
+    assert_eq!(report.columns[0].name, "code");
+}
+
+#[test]
+fn empty_tables() {
+    assert!(diff_text("id,a\n", "id,a\n").is_equal());
+    let report = diff_text("id,a\n", "id,a\n1,2\n");
+    assert_eq!((report.rows.added, report.rows.changed), (1, 0));
+}
+
+#[test]
+fn schema_differences_alone_are_differences() {
+    let report = diff_text("id,a,b\n1,2,3\n", "id,b,c\n1,3,4\n");
+    assert_eq!(report.schema.only_in_old, ["a"]);
+    assert_eq!(report.schema.only_in_new, ["c"]);
+    assert!(!report.is_equal());
+    assert_eq!(report.rows.changed, 0);
+}
+
+#[test]
+fn repeated_keys_are_counted_and_compared_as_sets() {
+    let old = "id,a\n1,x\n1,y\n2,x\n3,x\n3,x\n4,a\n";
+    // Key 1: same rows in another order. Key 2: one more row. Key 3: gone.
+    let report = diff_text(old, "id,a\n1,y\n1,x\n2,x\n2,x\n4,b\n");
+    let repeated = &report.repeated_keys;
+    assert_eq!(
+        (repeated.in_old, repeated.in_new, repeated.different),
+        (2, 2, 2)
+    );
+    assert_eq!((report.rows.old, report.rows.new), (6, 5));
+    assert_eq!(
+        (report.rows.changed, report.rows.added, report.rows.removed),
+        (1, 0, 0)
+    );
+}
+
+#[test]
+fn missing_keys_match_each_other() {
+    assert!(diff_text("id,a\n,1\n2,2\n", "id,a\n2,2\n,1\n").is_equal());
+}
+
+#[test]
+fn csv_and_parquet_with_the_same_content_are_equal() {
+    let folder = TempDir::new().unwrap();
+    let csv = write(
+        &folder,
+        "old.csv",
+        "id,price,at,name\n1,1.50,2026-03-05 14:20:00,\n2,,2026-03-06,b\n",
+    );
+    let parquet = write_parquet(
+        &folder,
+        "new.parquet",
+        vec![
+            ("id", Arc::new(Int32Array::from(vec![2, 1]))),
+            (
+                "price",
+                Arc::new(
+                    Decimal128Array::from(vec![None, Some(1500)])
+                        .with_precision_and_scale(10, 3)
+                        .unwrap(),
+                ),
+            ),
+            (
+                "at",
+                Arc::new(
+                    TimestampMillisecondArray::from(vec![1_772_755_200_000, 1_772_720_400_000])
+                        .with_timezone("Europe/Budapest"),
+                ),
+            ),
+            ("name", Arc::new(StringArray::from(vec![Some("b"), None]))),
+        ],
+    );
+    let report = diff(&csv, &parquet);
+    assert_eq!(report.rows.changed, 0, "{}", report.to_text());
+    assert_eq!((report.rows.added, report.rows.removed), (0, 0));
+}
+
+#[test]
+fn a_smaller_number_type_is_a_schema_change() {
+    let folder = TempDir::new().unwrap();
+    let id: ArrayRef = Arc::new(Int64Array::from(vec![1, 2]));
+    let old = write_parquet(
+        &folder,
+        "old.parquet",
+        vec![
+            ("id", id.clone()),
+            ("x", Arc::new(Float64Array::from(vec![0.1, 0.5]))),
+        ],
+    );
+    let new = write_parquet(
+        &folder,
+        "new.parquet",
+        vec![
+            ("id", id),
+            ("x", Arc::new(Float32Array::from(vec![0.1, 0.5]))),
+        ],
+    );
+    let report = diff(&old, &new);
+    assert_eq!(report.schema.type_changes[0].new, "float32");
+    assert_eq!(report.rows.changed, 1);
+}
+
+#[test]
+fn lists_are_reported_as_not_compared() {
+    let folder = TempDir::new().unwrap();
+    let list = ListArray::from_iter_primitive::<Int32Type, _, _>(vec![Some(vec![Some(1)])]);
+    let path = write_parquet(
+        &folder,
+        "a.parquet",
+        vec![
+            ("id", Arc::new(Int64Array::from(vec![1])) as ArrayRef),
+            ("tags", Arc::new(list)),
+        ],
+    );
+    let report = diff(&path, &path);
+    assert_eq!(report.schema.not_compared, ["tags"]);
+    assert!(report.to_text().contains("Not compared"));
+}
+
+#[test]
+fn little_memory_gives_the_same_report() {
+    let folder = TempDir::new().unwrap();
+    let mut old = String::from("id,a,b\n");
+    let mut new = old.clone();
+    for i in 0..30_000 {
+        old += &format!("{i},{},text {i}\n", i * 7);
+        let shift = i32::from(i % 10 == 0);
+        new += &format!("{i},{},text {i}\n", i * 7 + shift);
+    }
+    // One key repeated so often that no split can make its part small.
+    for _ in 0..30_000 {
+        old += "-1,1,repeated\n";
+        new += "-1,1,repeated\n";
+    }
+    let old = write(&folder, "old.csv", &old);
+    let new = write(&folder, "new.csv", &new);
+    let run = |memory_mb| {
+        let options = Options {
+            memory_mb,
+            ..Options::default()
+        };
+        compare(&old, &new, &["id".to_string()], &options).unwrap()
+    };
+    let little = run(1);
+    assert_eq!(little.rows.changed, 3_000);
+    assert_eq!(little.repeated_keys.different, 0);
+    assert_eq!(little.to_json(), run(1024).to_json());
+}
+
+#[test]
+fn errors_name_the_file_and_the_column() {
+    let folder = TempDir::new().unwrap();
+    let good = write(&folder, "good.csv", "id,a\n1,2\n");
+    let key = |name: &str| vec![name.to_string()];
+    let options = Options::default();
+
+    let error = compare(&good, &good, &key("nope"), &options).unwrap_err();
+    assert!(matches!(error, Error::MissingKey { .. }));
+    assert!(error.to_string().contains("nope") && error.to_string().contains("id, a"));
+
+    let absent = folder.path().join("absent.csv");
+    let error = compare(&good, &absent, &key("id"), &options).unwrap_err();
+    assert!(matches!(error, Error::Open { .. }));
+
+    let broken = write(&folder, "broken.csv", "id,a\n1,2\n1,2,3\n");
+    let error = compare(&good, &broken, &key("id"), &options).unwrap_err();
+    assert!(matches!(error, Error::Read { .. }), "{error}");
+
+    let twice = write(&folder, "twice.csv", "id,a,a\n1,2,3\n");
+    let error = compare(&twice, &good, &key("id"), &options).unwrap_err();
+    assert!(matches!(error, Error::RepeatedColumn { .. }));
+
+    let other = write(&folder, "data.xlsx", "");
+    let error = compare(&other, &good, &key("id"), &options).unwrap_err();
+    assert!(matches!(error, Error::UnknownFileType { .. }));
+}
