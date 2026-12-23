@@ -24,6 +24,13 @@ const COST_PER_RULE: f64 = 10.0;
 /// that the data favours the best rule by less than 20 to 1.
 const TIE: f64 = 3.0;
 
+/// What a rule has to bring and what it costs, see the methods with these names in [`crate::rules::Rule`].
+#[derive(Clone, Copy)]
+pub struct Needs {
+    pub distinct: usize,
+    pub cost: f64,
+}
+
 /// A set of rules, one bit per rule.
 pub type RuleSet = u64;
 pub const MAX_RULES: usize = 64;
@@ -86,11 +93,11 @@ pub fn bit(rule: usize) -> RuleSet {
 pub type Tied = Vec<usize>;
 
 /// Chooses one rule, or two rules for a column with two causes, or none.
-pub fn choose(counts: &TestCounts, rule_count: usize) -> Vec<Tied> {
+pub fn choose(counts: &TestCounts, needs: &[Needs]) -> Vec<Tied> {
     let total: u64 = counts.changed.values().sum();
-    let eligible: Vec<usize> = (0..rule_count)
+    let eligible: Vec<usize> = (0..needs.len())
         .filter(|&r| counts.explained_by(bit(r)) >= MIN_ROWS)
-        .filter(|&r| counts.distinct[r].len() >= MIN_DISTINCT)
+        .filter(|&r| counts.distinct[r].len() >= needs[r].distinct)
         .collect();
 
     // Every single rule and every pair of rules is compared. With at most 64 rules, that is cheap.
@@ -106,7 +113,7 @@ pub fn choose(counts: &TestCounts, rule_count: usize) -> Vec<Tied> {
             let together = counts.explained_by(rules.iter().fold(0, |set, &r| set | bit(r)));
             together as f64 >= MIN_SHARE * total as f64 && each_is_needed(counts, rules)
         })
-        .map(|rules| (surprise(counts, &rules, total), rules))
+        .map(|rules| (surprise(counts, &rules, needs, total), rules))
         .collect();
 
     // `min_by` keeps the first of several equal options, and options are in a fixed order.
@@ -159,10 +166,10 @@ fn each_is_needed(counts: &TestCounts, rules: &[usize]) -> bool {
     })
 }
 
-fn surprise(counts: &TestCounts, rules: &[usize], total: u64) -> f64 {
+fn surprise(counts: &TestCounts, rules: &[usize], needs: &[Needs], total: u64) -> f64 {
     let all = rules.iter().fold(0, |set, &r| set | bit(r));
     let unexplained = total - counts.explained_by(all);
-    let mut surprise = UNEXPLAINED * unexplained as f64 + COST_PER_RULE * rules.len() as f64;
+    let mut surprise = UNEXPLAINED * unexplained as f64;
     let mut claimed = 0;
     for &rule in rules {
         // A row explained by both rules counts for the first one only.
@@ -170,6 +177,7 @@ fn surprise(counts: &TestCounts, rules: &[usize], total: u64) -> f64 {
             set & bit(rule) != 0 && set & claimed == 0
         });
         surprise += patchiness(hits, counts.unchanged_against(rule));
+        surprise += COST_PER_RULE + needs[rule].cost;
         claimed |= bit(rule);
     }
     surprise
@@ -202,6 +210,28 @@ mod tests {
             unchanged: unchanged.iter().copied().collect(),
             distinct: vec![(0..MIN_DISTINCT as u64).collect(); 3],
         }
+    }
+
+    fn choose(counts: &TestCounts, rules: usize) -> Vec<Tied> {
+        let needs = Needs {
+            distinct: MIN_DISTINCT,
+            cost: 0.0,
+        };
+        super::choose(counts, &vec![needs; rules])
+    }
+
+    #[test]
+    fn a_costly_rule_loses_against_a_simple_one_that_fits_as_well() {
+        let simple = Needs {
+            distinct: MIN_DISTINCT,
+            cost: 0.0,
+        };
+        let costly = Needs {
+            cost: 50.0,
+            ..simple
+        };
+        let c = counts(&[(0b11, 1000)], &[]);
+        assert_eq!(super::choose(&c, &[costly, simple]), vec![vec![1]]);
     }
 
     #[test]

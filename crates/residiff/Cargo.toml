@@ -24,6 +24,8 @@ serde_json = "1"
 thiserror = "2"
 # Temporary files that are deleted even if the program stops early.
 tempfile = "3"
+# Composed and decomposed Unicode letters. The tables are large and change with every Unicode version.
+unicode-normalization = "0.1"
 # A fast hash with the same result on every run, for splitting rows by key.
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
 

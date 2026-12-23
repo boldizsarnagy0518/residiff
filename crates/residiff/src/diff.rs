@@ -13,7 +13,7 @@ use std::path::Path;
 
 use xxhash_rust::xxh3::{xxh3_64, xxh3_64_with_seed};
 
-use crate::choose::{MAX_RULES, MIN_DISTINCT, TestCounts, Tied, bit, choose};
+use crate::choose::{MAX_RULES, MIN_DISTINCT, Needs, TestCounts, Tied, bit, choose};
 use crate::error::{Error, Result};
 use crate::input::Table;
 use crate::join::{Pass, run};
@@ -22,7 +22,7 @@ use crate::report::{
     CellChange, ColumnReport, Explanation, FORMAT_VERSION, Reading, RepeatedKeys, Report,
     RowCounts, RowExample, SchemaReport, TypeChange, cell_text,
 };
-use crate::rules::{Change, Rule, propose};
+use crate::rules::{Change, Rule, propose, swapped_columns};
 use crate::value::Value;
 
 /// Rules are suggested from at most this many changes per column.
@@ -68,17 +68,7 @@ pub fn compare(old: &Path, new: &Path, key: &[String], options: &Options) -> Res
     }
 
     // Suggest rules, then test them in the second pass. Columns without suggestions are skipped.
-    let rules: Vec<Vec<Box<dyn Rule>>> = partitions
-        .types
-        .iter()
-        .zip(&counts.samples)
-        .map(|(column_type, sample)| {
-            let changes: Vec<Change> = sample.items.values().cloned().collect();
-            let mut rules = propose(*column_type, &changes);
-            rules.truncate(MAX_RULES);
-            rules
-        })
-        .collect();
+    let rules = suggest_rules(&layout.names, &partitions, &counts);
     let chosen = choose_rules(&partitions, threads, &rules)?;
 
     // Third pass: which rows remain unexplained?
@@ -359,6 +349,31 @@ impl Pass for Counts {
 
 // --- Second pass ---
 
+/// One list of rules per column.
+fn suggest_rules(
+    names: &[String],
+    partitions: &Partitions,
+    counts: &Counts,
+) -> Vec<Vec<Box<dyn Rule>>> {
+    let mut rules: Vec<Vec<Box<dyn Rule>>> = partitions
+        .types
+        .iter()
+        .zip(&counts.samples)
+        .map(|(column_type, sample)| {
+            let changes: Vec<Change> = sample.items.values().cloned().collect();
+            propose(*column_type, &changes)
+        })
+        .collect();
+    let samples: Vec<_> = counts.samples.iter().map(|sample| &sample.items).collect();
+    for (column, rule) in swapped_columns::propose(names, &partitions.types, &samples) {
+        rules[column].push(rule);
+    }
+    for rules in &mut rules {
+        rules.truncate(MAX_RULES);
+    }
+    rules
+}
+
 /// Tests all suggested rules on every row and chooses the best for each column.
 fn choose_rules(
     partitions: &Partitions,
@@ -383,7 +398,13 @@ fn choose_rules(
     Ok(rules
         .iter()
         .zip(&total.counts)
-        .map(|(rules, counts)| choose(counts, rules.len()))
+        .map(|(rules, counts)| {
+            let needs = |rule: &Box<dyn Rule>| Needs {
+                distinct: rule.min_distinct(),
+                cost: rule.cost(),
+            };
+            choose(counts, &rules.iter().map(needs).collect::<Vec<_>>())
+        })
         .collect())
 }
 
@@ -406,7 +427,7 @@ impl Pass for RuleTests<'_> {
             let mut set = 0;
             if a.same_as(b) {
                 for (i, rule) in rules.iter().enumerate() {
-                    if rule.expects_change(a) {
+                    if rule.expects_change_in_row(column, old) {
                         set |= bit(i);
                     }
                 }
@@ -414,7 +435,7 @@ impl Pass for RuleTests<'_> {
                 continue;
             }
             for (i, rule) in rules.iter().enumerate() {
-                if !rule.explains(a, b) {
+                if !rule.explains_in_row(column, old, new) {
                     continue;
                 }
                 set |= bit(i);
@@ -505,14 +526,17 @@ impl Pass for Findings<'_> {
             let rules = explanations.iter().map(|tied| &self.rules[column][tied[0]]);
             if a.same_as(b) {
                 for (rule, evidence) in rules.zip(evidence) {
-                    if rule.expects_change(a) {
+                    if rule.expects_change_in_row(column, old) {
                         evidence.not_changed += 1;
                         evidence.counterexamples.offer(SortedKey::new(key), change);
                     }
                 }
                 continue;
             }
-            match rules.zip(evidence).find(|(rule, _)| rule.explains(a, b)) {
+            match rules
+                .zip(evidence)
+                .find(|(rule, _)| rule.explains_in_row(column, old, new))
+            {
                 Some((_, evidence)) => {
                     evidence.explained += 1;
                     evidence.examples.offer(SortedKey::new(key), change);

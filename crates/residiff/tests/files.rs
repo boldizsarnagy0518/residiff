@@ -177,6 +177,57 @@ fn lists_are_reported_as_not_compared() {
     assert!(report.to_text().contains("Not compared"));
 }
 
+/// The only explanation of a column, as (rule, parameters).
+fn only_reading(report: &Report, column: &str) -> (&'static str, serde_json::Value) {
+    let column = report.columns.iter().find(|c| c.name == column).unwrap();
+    assert_eq!(column.explanations.len(), 1, "{}", report.to_text());
+    let readings = &column.explanations[0].readings;
+    assert_eq!(readings.len(), 1, "{}", report.to_text());
+    (readings[0].rule, readings[0].params.clone())
+}
+
+#[test]
+fn words_for_missing_values_do_not_turn_numbers_into_text() {
+    let (mut old, mut new) = (String::from("id,n\n"), String::from("id,n\n"));
+    for i in 1..=100 {
+        let missing = i % 4 == 0;
+        old += &if missing {
+            format!("{i},\n")
+        } else {
+            format!("{i},{i}.50\n")
+        };
+        new += &if missing {
+            format!("{i},N/A\n")
+        } else {
+            format!("{i},{i}.5\n")
+        };
+    }
+    let report = diff_text(&old, &new);
+    assert_eq!(report.rows.changed, 25);
+    assert_eq!(report.rows.unexplained, 0);
+    assert!(report.schema.type_changes.is_empty());
+    let token = serde_json::json!({"token": "N/A", "applied_to": "new"});
+    assert_eq!(only_reading(&report, "n"), ("null_equivalent", token));
+}
+
+#[test]
+fn swapped_columns_name_each_other() {
+    let (mut old, mut new) = (String::from("id,a,b\n"), String::from("id,a,b\n"));
+    for i in 1..=100 {
+        // Not simply a multiple of `i`, because then a factor would explain the change as well.
+        let b = i * 37 % 101 + 500;
+        old += &format!("{i},{i},{b}\n");
+        new += &format!("{i},{b},{i}\n");
+    }
+    // One row where only column a changed, to a value of its own.
+    old += "101,5,6\n";
+    new += "101,9,6\n";
+    let report = diff_text(&old, &new);
+    assert_eq!(report.rows.unexplained, 1);
+    let with = |name: &str| ("swapped_columns", serde_json::json!({"with": name}));
+    assert_eq!(only_reading(&report, "b"), with("a"));
+}
+
 #[test]
 fn little_memory_gives_the_same_report() {
     let folder = TempDir::new().unwrap();
