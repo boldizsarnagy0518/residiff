@@ -361,7 +361,7 @@ mod tests {
     use crate::value::{ColumnType, convert};
 
     fn time(text: &str) -> Value {
-        convert(Value::Text(text.into()), ColumnType::Timestamp).unwrap()
+        convert(Value::Text(text.into()), ColumnType::Timestamp)
     }
 
     #[test]

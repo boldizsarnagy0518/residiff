@@ -205,31 +205,48 @@ fn parse_timestamp(text: &str) -> Option<i64> {
     }
 }
 
-/// Turns a value into the common type of its column. `None` never happens for a type that came
-/// from [`ColumnType::combine`]; it is kept as a visible failure instead of a panic.
-pub fn convert(value: Value, to: ColumnType) -> Option<Value> {
-    let converted = match (value, to) {
-        (Value::Null, _) => Value::Null,
-        (Value::Text(text), ColumnType::Int) => Value::Int(text.parse().ok()?),
-        (Value::Text(text), ColumnType::Decimal) => match Decimal::parse(&text) {
-            Some(decimal) => Value::Decimal(decimal),
-            None => Value::Decimal(Decimal::new(text.parse().ok()?, 0)),
-        },
-        (Value::Text(text), ColumnType::Float) => Value::Float(text.parse().ok()?),
-        (Value::Text(text), ColumnType::Date) => Value::Date(parse_date(&text)?),
-        (Value::Text(text), ColumnType::Timestamp) => match parse_date(&text) {
-            Some(days) => Value::Timestamp(i64::from(days) * MICROS_PER_DAY),
-            None => Value::Timestamp(parse_timestamp(&text)?),
-        },
-        (Value::Int(i), ColumnType::Decimal) => Value::Decimal(Decimal::new(i.into(), 0)),
-        (Value::Int(i), ColumnType::Float) => Value::Float(i as f64),
-        (Value::Decimal(d), ColumnType::Float) => Value::Float(d.to_f64()),
-        (Value::Date(d), ColumnType::Timestamp) => Value::Timestamp(i64::from(d) * MICROS_PER_DAY),
-        (Value::Text(text), _) => Value::Text(text),
-        (other, ColumnType::Text) => Value::Text(other.to_string()),
-        (other, _) => other,
+/// Words that programs write for a missing value.
+const MISSING_WORDS: [&str; 12] = [
+    "n/a", "na", "#n/a", "null", "none", "nil", "nan", "-", "--", "?", "missing", "unknown",
+];
+
+/// A number column with a few `N/A` cells is still a number column. So these words do not take part in
+/// finding the type of a column. The cells themselves stay text and are compared as such.
+pub fn is_missing_word(text: &str) -> bool {
+    MISSING_WORDS
+        .iter()
+        .any(|word| text.eq_ignore_ascii_case(word))
+}
+
+/// Turns a value into the common type of its column. Text that is not of this type, such as `N/A` in a
+/// number column, stays text.
+pub fn convert(value: Value, to: ColumnType) -> Value {
+    let text = match (value, to) {
+        (Value::Text(text), _) => text,
+        (Value::Int(i), ColumnType::Decimal) => return Value::Decimal(Decimal::new(i.into(), 0)),
+        (Value::Int(i), ColumnType::Float) => return Value::Float(i as f64),
+        (Value::Decimal(d), ColumnType::Float) => return Value::Float(d.to_f64()),
+        (Value::Date(d), ColumnType::Timestamp) => {
+            return Value::Timestamp(i64::from(d) * MICROS_PER_DAY);
+        }
+        (Value::Null, _) => return Value::Null,
+        (other, ColumnType::Text) => return Value::Text(other.to_string()),
+        (other, _) => return other,
     };
-    Some(converted)
+    let parsed = match to {
+        ColumnType::Int => text.parse().ok().map(Value::Int),
+        ColumnType::Decimal => Decimal::parse(&text)
+            .or_else(|| Some(Decimal::new(text.parse().ok()?, 0)))
+            .map(Value::Decimal),
+        ColumnType::Float => text.parse().ok().map(Value::Float),
+        ColumnType::Date => parse_date(&text).map(Value::Date),
+        ColumnType::Timestamp => parse_date(&text)
+            .map(|days| i64::from(days) * MICROS_PER_DAY)
+            .or_else(|| parse_timestamp(&text))
+            .map(Value::Timestamp),
+        ColumnType::Text | ColumnType::Bool | ColumnType::Empty => None,
+    };
+    parsed.unwrap_or(Value::Text(text))
 }
 
 /// Brings a key value into one form, so that key `1` in a CSV file finds key `1` in a Parquet file.
@@ -240,10 +257,7 @@ pub fn canonical_key(value: Value) -> Value {
     match value {
         Value::Text(text) => match type_of_text(&text) {
             ColumnType::Text => Value::Text(text),
-            other => match convert(Value::Text(text), other) {
-                Some(typed) => canonical_key(typed),
-                None => Value::Null,
-            },
+            other => canonical_key(convert(Value::Text(text), other)),
         },
         Value::Decimal(d) if d.scale == 0 => match i64::try_from(d.digits) {
             Ok(i) => Value::Int(i),
@@ -381,6 +395,13 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_word_stays_text_in_a_number_column() {
+        let word = Value::Text("N/A".into());
+        assert_eq!(convert(word.clone(), ColumnType::Int), word);
+        assert_eq!(convert(word.clone(), ColumnType::Timestamp), word);
+    }
+
+    #[test]
     fn times_with_offsets_are_compared_in_utc() {
         let parse = |s: &str| convert(Value::Text(s.into()), ColumnType::Timestamp);
         assert_eq!(
@@ -388,10 +409,7 @@ mod tests {
             parse("2026-03-05 12:20:00")
         );
         assert_eq!(parse("2026-03-05"), parse("2026-03-05 00:00:00"));
-        assert_eq!(
-            parse("2026-03-05 14:20").unwrap().to_string(),
-            "2026-03-05 14:20:00"
-        );
+        assert_eq!(parse("2026-03-05 14:20").to_string(), "2026-03-05 14:20:00");
     }
 
     #[test]

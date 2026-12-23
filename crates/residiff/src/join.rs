@@ -136,8 +136,7 @@ fn row_fingerprint(mut cells: &[u8], types: &[ColumnType]) -> u128 {
 }
 
 fn typed_cell(cells: &mut &[u8], column_type: ColumnType) -> Value {
-    // `convert` cannot fail here, because the column type was derived from all cells of the column.
-    convert(decode(cells), column_type).unwrap_or(Value::Null)
+    convert(decode(cells), column_type)
 }
 
 fn decode_cells(mut cells: &[u8], types: &[ColumnType], wanted: &[bool], row: &mut [Value]) {

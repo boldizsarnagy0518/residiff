@@ -13,7 +13,7 @@ use parquet::arrow::ProjectionMask;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
 use crate::error::{Error, Result};
-use crate::value::{ColumnType, Decimal, Value, type_of_text};
+use crate::value::{ColumnType, Decimal, Value, is_missing_word, type_of_text};
 
 /// A column as the file describes it, before any row is read.
 #[derive(Debug, Clone)]
@@ -151,6 +151,7 @@ impl Table {
     ) -> Result<Vec<ColumnType>> {
         let mut reader = self.csv_reader(delimiter)?;
         let mut types = vec![ColumnType::Empty; wanted.len()];
+        let mut has_words = vec![false; wanted.len()];
         let mut row = vec![Value::Null; wanted.len()];
         let mut record = csv::StringRecord::new();
         while reader
@@ -166,11 +167,21 @@ impl Table {
                 }
                 // Once a column has turned out to be text, nothing can change that.
                 if types[slot] != ColumnType::Text {
-                    types[slot] = types[slot].combine(type_of_text(text));
+                    if is_missing_word(text) {
+                        has_words[slot] = true;
+                    } else {
+                        types[slot] = types[slot].combine(type_of_text(text));
+                    }
                 }
                 row[slot] = Value::Text(text.to_string());
             }
             on_row(&mut row)?;
+        }
+        // A column with nothing but words like `N/A` is a text column.
+        for (column_type, has_words) in types.iter_mut().zip(has_words) {
+            if *column_type == ColumnType::Empty && has_words {
+                *column_type = ColumnType::Text;
+            }
         }
         Ok(types)
     }
