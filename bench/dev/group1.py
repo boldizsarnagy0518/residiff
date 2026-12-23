@@ -185,12 +185,13 @@ def lookalike(rng, rows, rule, separable):
     applied_to = side(rng)
     odd = set(rng.sample(range(rows), rng.randint(10, 30))) if separable else set()
     if rule == "time_shift":
-        zone = rng.choice(DST_ZONES)
         summer = (dt.datetime(2025, 5, 1), dt.datetime(2025, 9, 1))
         winter = (dt.datetime(2025, 11, 20), dt.datetime(2026, 2, 20))
-        main, other = rng.choice([(summer, winter), (winter, summer)])
         constant = rng.random() < 0.5
         while True:
+            # Chosen again in every round: some pairs never work, such as London in winter.
+            zone = rng.choice(DST_ZONES)
+            main, other = rng.choice([(summer, winter), (winter, summer)])
             planted, apply = time_shift(rng, "constant" if constant else zone)
             base = [time_between(rng, *(other if i in odd else main)) for i in range(rows)]
             changed = sum(apply(t) != t for t in base)
