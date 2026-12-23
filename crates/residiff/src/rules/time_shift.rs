@@ -8,7 +8,7 @@ use jiff::tz::TimeZone;
 use serde_json::{Value as Json, json};
 
 use super::{Change, Rule};
-use crate::value::{MICROS_PER_SECOND, Value};
+use crate::value::{MICROS_PER_DAY, MICROS_PER_SECOND, Value};
 
 const HOUR: i64 = 3600 * MICROS_PER_SECOND;
 const QUARTER_HOUR: i64 = HOUR / 4;
@@ -22,6 +22,10 @@ const MIN_SAMPLE_SHARE: f64 = 0.05;
 
 /// Fewer equal shifts than this do not show what is usual in a season.
 const MIN_PER_SEASON: usize = 5;
+
+/// Chile had nine months of summer time in some years, which is the longest period without a clock change
+/// in a region that has them.
+const LONGEST_SEASON: i64 = 300 * MICROS_PER_DAY;
 
 /// Regions with different clock-change dates, each with one zone that follows them.
 const CALENDARS: [(&str, &str); 7] = [
@@ -65,20 +69,23 @@ pub fn propose(changes: &[Change]) -> Vec<Box<dyn Rule>> {
     rules
 }
 
-/// Compares the usual shift in summer time with the usual shift in standard time.
+/// Combines the common shifts in summer time with those in standard time.
 fn propose_daylight_saving(
     calendar: &'static Calendar,
     shifts: &[(i64, i64)],
     rules: &mut Vec<Box<dyn Rule>>,
 ) {
     let in_season = |wanted: Season| {
-        shifts
+        let shifts = shifts
             .iter()
-            .filter(move |(old, _)| calendar.season(*old) == wanted)
-            .map(|(_, shift)| *shift)
+            .filter(|(old, _)| calendar.season(*old) == wanted)
+            .map(|(_, shift)| *shift);
+        most_common(shifts)
     };
-    let summer = usual_shift(in_season(Season::Summer));
-    let standard = usual_shift(in_season(Season::Standard));
+    let all_in_summer = in_season(Season::Summer);
+    let all_in_standard = in_season(Season::Standard);
+    let summer = common_shifts(&all_in_summer);
+    let standard = common_shifts(&all_in_standard);
     let mut push = |standard, summer| {
         rules.push(Box::new(DaylightSaving {
             calendar,
@@ -88,33 +95,48 @@ fn propose_daylight_saving(
     };
 
     // Different shifts in both seasons, such as UTC converted to local time.
-    if let (Usual::Shift(standard), Usual::Shift(summer)) = (standard, summer)
-        && (summer - standard).abs() == HOUR
-        && is_zone_offset(standard)
-    {
-        push(Some(standard), Some(summer));
+    for &standard in &standard {
+        for &summer in &summer {
+            if (summer - standard).abs() == HOUR && is_zone_offset(standard) {
+                push(Some(standard), Some(summer));
+            }
+        }
     }
     // One hour in one season and nothing in the other. If the other season has a few changes of its own,
     // they stay unexplained; that is no reason not to test the rule.
-    if let Usual::Shift(summer) = summer
-        && summer.abs() == HOUR
-    {
+    for &summer in summer.iter().filter(|shift| shift.abs() == HOUR) {
         push(Some(0), Some(summer));
     }
-    if let Usual::Shift(standard) = standard
-        && standard.abs() == HOUR
-    {
+    for &standard in standard.iter().filter(|shift| shift.abs() == HOUR) {
         push(Some(standard), Some(0));
     }
-    // All changes in one season, and perhaps no rows at all in the other: its shift is unknown.
-    match (standard, summer) {
-        (Usual::NoChanges, Usual::Shift(summer)) if is_zone_offset(summer) => {
+    // All changes in one season, so the shift in the other one is unknown. If that holds for most of a year,
+    // the region had no summer time in those years, as Egypt from 2015 to 2022. Then its clocks
+    // cannot be told from a constant shift, and there is nothing to add.
+    if covers_both_seasons(shifts) {
+        return;
+    }
+    if all_in_standard.is_empty() {
+        for &summer in summer.iter().filter(|shift| is_zone_offset(**shift)) {
             push(None, Some(summer));
         }
-        (Usual::Shift(standard), Usual::NoChanges) if is_zone_offset(standard) => {
+    }
+    if all_in_summer.is_empty() {
+        for &standard in standard.iter().filter(|shift| is_zone_offset(**shift)) {
             push(Some(standard), None);
         }
-        _ => {}
+    }
+}
+
+/// Is the time from the first to the last change longer than any summer or winter time? A few odd dates
+/// at either end do not count.
+fn covers_both_seasons(shifts: &[(i64, i64)]) -> bool {
+    let mut times: Vec<i64> = shifts.iter().map(|(old, _)| *old).collect();
+    times.sort_unstable();
+    let odd = times.len() / 100;
+    match (times.get(odd), times.get(times.len() - 1 - odd)) {
+        (Some(first), Some(last)) => last - first > LONGEST_SEASON,
+        _ => false,
     }
 }
 
@@ -123,24 +145,15 @@ fn is_zone_offset(shift: i64) -> bool {
     shift % QUARTER_HOUR == 0 && shift.abs() <= 14 * HOUR
 }
 
-#[derive(PartialEq, Clone, Copy)]
-enum Usual {
-    NoChanges,
-    /// There are changes, but too few, or no shift accounts for half of them.
-    Unclear,
-    Shift(i64),
-}
-
-fn usual_shift(shifts: impl Iterator<Item = i64>) -> Usual {
-    let counts = most_common(shifts);
-    let total: usize = counts.iter().map(|(_, count)| count).sum();
-    match counts.first() {
-        None => Usual::NoChanges,
-        Some((shift, count)) if *count >= MIN_PER_SEASON && count * 2 >= total => {
-            Usual::Shift(*shift)
-        }
-        Some(_) => Usual::Unclear,
-    }
+/// The shifts that are common enough in one season to be tested: two, because a column can have two causes.
+fn common_shifts(sorted: &[(i64, usize)]) -> Vec<i64> {
+    let total: usize = sorted.iter().map(|(_, count)| count).sum();
+    sorted
+        .iter()
+        .take(2)
+        .filter(|(_, count)| *count >= MIN_PER_SEASON && count * 10 >= total)
+        .map(|(shift, _)| *shift)
+        .collect()
 }
 
 /// Values with their counts, most frequent first. Equal counts are sorted by value, so that the result
@@ -401,6 +414,42 @@ mod tests {
             "type": "daylight_saving", "standard_seconds": 0, "dst_seconds": 3600
         });
         assert!(propose(&changes).iter().any(|r| r.params() == summer_only));
+    }
+
+    /// One row every ten days, from 2016 to 2018, with the shift that `shift` gives for the row number.
+    fn three_years(shift: impl Fn(i64) -> i64) -> Vec<Change> {
+        let start = time("2016-01-01 12:00").as_micros().unwrap();
+        (0..100)
+            .map(|i| {
+                let old = start + i * 10 * MICROS_PER_DAY;
+                (Value::Timestamp(old), Value::Timestamp(old + shift(i)))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_region_without_summer_time_in_those_years_adds_nothing() {
+        let rules = propose(&three_years(|_| 2 * HOUR));
+        let types: Vec<Json> = rules.iter().map(|r| r.params()["type"].clone()).collect();
+        assert_eq!(types, ["constant"]);
+    }
+
+    #[test]
+    fn a_rarer_cause_next_to_a_common_shift_is_proposed() {
+        let eu = calendars().iter().find(|c| c.region == "EU").unwrap();
+        let start = time("2016-01-01 12:00").as_micros().unwrap();
+        let changes = three_years(|i| {
+            let summer = eu.season(start + i * 10 * MICROS_PER_DAY) == Season::Summer;
+            match (i % 3, summer) {
+                (0, true) => 2 * HOUR,
+                (0, false) => HOUR,
+                _ => 72 * HOUR,
+            }
+        });
+        let wanted = json!({
+            "type": "daylight_saving", "standard_seconds": 3600, "dst_seconds": 7200
+        });
+        assert!(propose(&changes).iter().any(|r| r.params() == wanted));
     }
 
     #[test]
