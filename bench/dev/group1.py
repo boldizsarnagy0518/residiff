@@ -193,7 +193,12 @@ def lookalike(rng, rows, rule, separable):
             zone = rng.choice(DST_ZONES)
             main, other = rng.choice([(summer, winter), (winter, summer)])
             planted, apply = time_shift(rng, "constant" if constant else zone)
-            base = [time_between(rng, *(other if i in odd else main)) for i in range(rows)]
+            # The same season, but in one to four different years.
+            years = rng.randint(1, 4)
+            base = [
+                time_between(rng, *(other if i in odd else main)) - dt.timedelta(days=364 * rng.randrange(years))
+                for i in range(rows)
+            ]
             changed = sum(apply(t) != t for t in base)
             # "+1 hour in summer" has nothing to change in winter, and whole days are no zone offset.
             if changed > rows / 2 and planted["params"].get("seconds", 0) % 86_400 or not constant and changed > rows / 2:
