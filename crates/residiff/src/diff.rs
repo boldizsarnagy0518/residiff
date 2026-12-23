@@ -399,11 +399,14 @@ fn choose_rules(
         .iter()
         .zip(&total.counts)
         .map(|(rules, counts)| {
-            let needs = |rule: &Box<dyn Rule>| Needs {
-                distinct: rule.min_distinct(),
-                cost: rule.cost(),
-            };
-            choose(counts, &rules.iter().map(needs).collect::<Vec<_>>())
+            let needs: Vec<Needs> = rules
+                .iter()
+                .map(|rule| Needs {
+                    distinct: rule.min_distinct(),
+                    cost: rule.cost(),
+                })
+                .collect();
+            choose(counts, &needs)
         })
         .collect())
 }
