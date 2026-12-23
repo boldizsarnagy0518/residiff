@@ -147,4 +147,7 @@ rules outside the list. A numeric constant offset has no rule and should stay un
 
 ## Changes
 
-None.
+- 2026-12-23, after the freeze of group 1 and before any result of group 2: for `unicode`, the label
+  `nfc` applied to `old` and the label `nfd` applied to `new` count as the same answer. If one file is
+  composed and the other decomposed, both sentences describe the same data, so no program could tell
+  which one was meant. `nfd`/`old` and `nfc`/`new` likewise.

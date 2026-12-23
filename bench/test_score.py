@@ -58,6 +58,15 @@ def test_unknown_value_is_accepted_only_next_to_an_alternative():
     assert not matches(open_reading, planted, several_readings=False)
 
 
+def test_composed_old_text_is_the_same_as_decomposed_new_text():
+    planted = {"rule": "unicode", "params": {"kind": "nfc", "applied_to": "old"}}
+    assert matches(reading("unicode", {"kind": "nfd", "applied_to": "new"}), planted, False)
+    assert not matches(reading("unicode", {"kind": "nfc", "applied_to": "new"}), planted, False)
+    without_accents = {"rule": "unicode", "params": {"kind": "accents_removed", "applied_to": "old"}}
+    found = reading("unicode", {"kind": "accents_removed", "applied_to": "new"})
+    assert not matches(found, without_accents, False)
+
+
 def test_encoding_may_be_in_the_variants():
     planted = {"rule": "wrong_encoding", "params": {"encoding": "iso-8859-1", "applied_to": "new"}}
     found = reading("wrong_encoding", {"encoding": "windows-1252", "applied_to": "new"},

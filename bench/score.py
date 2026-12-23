@@ -37,21 +37,31 @@ def wilson(successes: int, total: int) -> tuple[float, float]:
     return (max(0.0, (centre - spread) / scale), min(1.0, (centre + spread) / scale))
 
 
+def with_one_name(params: dict) -> dict:
+    """"The old text is composed" and "the new text is decomposed" are the same statement."""
+    other = {"nfc": "nfd", "nfd": "nfc"}.get(params.get("kind"))
+    if other and params["applied_to"] == "old":
+        return {**params, "kind": other, "applied_to": "new"}
+    return params
+
+
 def matches(reading: dict, planted: dict, several_readings: bool) -> bool:
     """Does one reported reading name the planted rule with the planted numbers?"""
     if reading["rule"] != planted["rule"]:
         return False
-    reported = reading["params"]
-    for name, wanted in planted["params"].items():
+    reported = with_one_name(reading["params"])
+    for name, wanted in with_one_name(planted["params"]).items():
+        if name == "encoding":
+            # The report lists every encoding that fits as a variant of one reading.
+            if wanted not in reading.get("variants", []):
+                return False
+            continue
         if name not in reported:
             return False
         found = reported[name]
         if found is None:
             # "Not observable" is an honest answer only if the report shows alternatives.
             if not several_readings:
-                return False
-        elif name == "encoding":
-            if wanted not in [found, *reading.get("variants", [])]:
                 return False
         elif name == "factor":
             if abs(found / wanted - 1) > FACTOR_TOLERANCE:
