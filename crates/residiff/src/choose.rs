@@ -23,6 +23,9 @@ const COST_PER_RULE: f64 = 10.0;
 /// Rules within this distance of the best one are reported as fitting equally well. 3 means
 /// that the data favours the best rule by less than 20 to 1.
 const TIE: f64 = 3.0;
+/// A partial pattern must fit at least this share of the column's changes. See bench/SPEC.md for how
+/// this limit was tested.
+pub const PARTIAL_SHARE: f64 = 0.3;
 
 /// What a rule has to bring and what it costs, see the methods with these names in [`crate::rules::Rule`].
 #[derive(Clone, Copy)]
@@ -149,6 +152,48 @@ pub fn choose(counts: &TestCounts, needs: &[Needs]) -> Vec<Tied> {
     explanations
 }
 
+/// Rules that fit only a part of the changes, the most frequent first. Meant for columns for which
+/// [`choose`] found nothing: a partial pattern is a hint for the reader and explains no row.
+///
+/// A rule with a cost can adapt to almost anything, so a partial fit of such a rule says nothing. In
+/// practice this is the renaming of codes, which fits a part of any column of small random numbers.
+pub fn partial_patterns(counts: &TestCounts, needs: &[Needs]) -> Vec<Tied> {
+    let total: u64 = counts.changed.values().sum();
+    let mut patterns: Vec<Tied> = Vec::new();
+    let mut seen: RuleSet = 0;
+    loop {
+        // Only changes that no earlier pattern fits count for the next one.
+        let new_changes = |rule: usize| {
+            sum_where(&counts.changed, |set| {
+                set & bit(rule) != 0 && set & seen == 0
+            })
+        };
+        let next = (0..needs.len())
+            .filter(|&r| needs[r].cost == 0.0)
+            .filter(|&r| counts.distinct[r].len() >= needs[r].distinct)
+            .map(|r| (new_changes(r), r))
+            .filter(|&(n, _)| n >= MIN_ROWS && n as f64 >= PARTIAL_SHARE * total as f64)
+            // Most changes first, then fewest unchanged rows against it, then the order of the rules.
+            .min_by_key(|&(n, r)| (std::cmp::Reverse(n), counts.unchanged_against(r), r));
+        let Some((_, best)) = next else {
+            return patterns;
+        };
+        let mut pattern = vec![best];
+        pattern.extend((0..needs.len()).filter(|&r| r != best && same_rows(counts, best, r)));
+        seen |= pattern.iter().fold(0, |set, &r| set | bit(r));
+        patterns.push(pattern);
+    }
+}
+
+/// True if both rules fit exactly the same changes and as many unchanged rows speak against them.
+fn same_rows(counts: &TestCounts, a: usize, b: usize) -> bool {
+    counts
+        .changed
+        .keys()
+        .all(|set| (set & bit(a) != 0) == (set & bit(b) != 0))
+        && counts.unchanged_against(a) == counts.unchanged_against(b)
+}
+
 fn without(rules: &[usize], slot: usize) -> Vec<usize> {
     let mut others = rules.to_vec();
     others.remove(slot);
@@ -266,6 +311,54 @@ mod tests {
         assert_eq!(choose(&c, 2), vec![vec![0], vec![1]]);
         let c = counts(&[(0b101, 600), (0b110, 400)], &[]);
         assert_eq!(choose(&c, 3), vec![vec![2]]);
+    }
+
+    fn partial(counts: &TestCounts, rules: usize) -> Vec<Tied> {
+        let needs = Needs {
+            distinct: MIN_DISTINCT,
+            cost: 0.0,
+        };
+        partial_patterns(counts, &vec![needs; rules])
+    }
+
+    #[test]
+    fn a_partial_pattern_needs_30_percent_of_the_changes_and_20_rows() {
+        assert_eq!(partial(&counts(&[(1, 300), (0, 700)], &[]), 1), [[0]]);
+        assert!(partial(&counts(&[(1, 299), (0, 701)], &[]), 1).is_empty());
+        assert_eq!(partial(&counts(&[(1, 20), (0, 30)], &[]), 1), [[0]]);
+        assert!(partial(&counts(&[(1, 19), (0, 30)], &[]), 1).is_empty());
+    }
+
+    #[test]
+    fn a_costly_rule_is_never_a_partial_pattern() {
+        let costly = Needs {
+            distinct: MIN_DISTINCT,
+            cost: 1.0,
+        };
+        let c = counts(&[(1, 700), (0, 300)], &[]);
+        assert!(partial_patterns(&c, &[costly]).is_empty());
+    }
+
+    #[test]
+    fn a_partial_pattern_needs_different_changes() {
+        let mut c = counts(&[(0b1, 400), (0, 600)], &[]);
+        c.distinct[0] = HashSet::from([1]);
+        assert!(partial(&c, 1).is_empty());
+    }
+
+    #[test]
+    fn a_second_partial_pattern_needs_changes_of_its_own() {
+        let c = counts(&[(0b01, 400), (0b10, 300), (0, 300)], &[]);
+        assert_eq!(partial(&c, 2), [[0], [1]]);
+        let c = counts(&[(0b11, 300), (0b01, 100), (0b10, 50), (0, 550)], &[]);
+        assert_eq!(partial(&c, 2), [[0]]);
+    }
+
+    #[test]
+    fn partial_patterns_that_fit_the_same_rows_are_shown_together() {
+        let changed = [(0b11, 400), (0, 600)];
+        assert_eq!(partial(&counts(&changed, &[(0b11, 9)]), 2), [[0, 1]]);
+        assert_eq!(partial(&counts(&changed, &[(0b01, 9)]), 2), [[1]]);
     }
 
     #[test]

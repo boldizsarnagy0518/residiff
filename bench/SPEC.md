@@ -160,6 +160,19 @@ number of such unchanged rows, both are shown.
 **Test.** The 2,000 noise columns of round 3 (1,000 per group). Expected: no partial pattern. At most 1% may have one.
 If more do, the limit becomes stricter once: 30% instead of 20%. Both results are published. There is no third limit.
 
+**Results of that test: failed twice.** With 20%, 109 of 2,000 noise columns had a partial pattern (5.5%). With 30%, 73 had
+one (3.7%). Of those 73 columns, 65 had it only because of the rule for renamed codes: in a column of small random numbers, many
+changes agree with some one-to-one list of codes.
+
+**One change after the results.** The limit stays at 30%. The rule for renamed codes is no longer allowed as a partial
+pattern. On the same 2,000 columns this leaves 8 (0.4%), but those columns were used to find the change, so this number
+proves nothing.
+
+**The deciding test, written before its data exists.** The hidden generator makes new data for both groups with a new
+seed, the first 8 hex digits of the commit that contains this text and the code. That gives 2,000 new noise columns. They
+are measured once. If at most 1% have a partial pattern, the feature stays. If more do, it is removed from version 0.1.0.
+There is no further change either way, and all results are published.
+
 ## Second real table
 
 Written on 2026-12-24, before residiff saw the files.

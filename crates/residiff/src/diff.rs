@@ -5,7 +5,8 @@
 //! 3. First pass: count, and keep a sample of the changes in each column.
 //! 4. Suggest rules from the samples ([`crate::rules`]).
 //! 5. Second pass: test every suggested rule on every row, then choose ([`crate::choose`]).
-//! 6. Third pass: find the rows that remain unexplained, and examples for each explanation.
+//! 6. Third pass: find the rows that remain unexplained, and examples for each explanation and each
+//!    partial pattern.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -13,14 +14,16 @@ use std::path::Path;
 
 use xxhash_rust::xxh3::{xxh3_64, xxh3_64_with_seed};
 
-use crate::choose::{MAX_RULES, MIN_DISTINCT, Needs, TestCounts, Tied, bit, choose};
+use crate::choose::{
+    MAX_RULES, MIN_DISTINCT, Needs, TestCounts, Tied, bit, choose, partial_patterns,
+};
 use crate::error::{Error, Result};
 use crate::input::Table;
 use crate::join::{Pass, run};
 use crate::partition::{Partitions, Selection, decode_key, encode, partition};
 use crate::report::{
-    CellChange, ColumnReport, Explanation, FORMAT_VERSION, Reading, RepeatedKeys, Report,
-    RowCounts, RowExample, SchemaReport, TypeChange, cell_text,
+    CellChange, ColumnReport, Explanation, FORMAT_VERSION, PartialPattern, Reading, RepeatedKeys,
+    Report, RowCounts, RowExample, SchemaReport, TypeChange, cell_text,
 };
 use crate::rules::{Change, Rule, propose, swapped_columns};
 use crate::value::Value;
@@ -378,15 +381,22 @@ fn suggest_rules(
     rules
 }
 
+/// The decision for one column. Partial patterns are looked for only if there is no explanation.
+#[derive(Clone, Default)]
+struct Choice {
+    explanations: Vec<Tied>,
+    partial: Vec<Tied>,
+}
+
 /// Tests all suggested rules on every row and chooses the best for each column.
 fn choose_rules(
     partitions: &Partitions,
     threads: usize,
     rules: &[Vec<Box<dyn Rule>>],
-) -> Result<Vec<Vec<Tied>>> {
+) -> Result<Vec<Choice>> {
     let wanted: Vec<bool> = rules.iter().map(|rules| !rules.is_empty()).collect();
     if !wanted.contains(&true) {
-        return Ok(vec![Vec::new(); rules.len()]);
+        return Ok(vec![Choice::default(); rules.len()]);
     }
     let new_tests = || RuleTests {
         rules,
@@ -410,7 +420,16 @@ fn choose_rules(
                     cost: rule.cost(),
                 })
                 .collect();
-            choose(counts, &needs)
+            let explanations = choose(counts, &needs);
+            let partial = if explanations.is_empty() {
+                partial_patterns(counts, &needs)
+            } else {
+                Vec::new()
+            };
+            Choice {
+                explanations,
+                partial,
+            }
         })
         .collect())
 }
@@ -460,9 +479,10 @@ impl Pass for RuleTests<'_> {
 
 // --- Third pass ---
 
-/// What the third pass collects for one explanation.
+/// What the third pass collects for one explanation or one partial pattern.
 struct Evidence {
-    explained: u64,
+    /// Changes that it fits.
+    fits: u64,
     not_changed: u64,
     examples: Smallest<SortedKey, Change>,
     counterexamples: Smallest<SortedKey, Change>,
@@ -470,9 +490,11 @@ struct Evidence {
 
 struct Findings<'a> {
     rules: &'a [Vec<Box<dyn Rule>>],
-    chosen: &'a [Vec<Tied>],
+    chosen: &'a [Choice],
     /// Per column, one entry per explanation.
     evidence: Vec<Vec<Evidence>>,
+    /// Per column, one entry per partial pattern.
+    partial: Vec<Vec<Evidence>>,
     unexplained: Vec<u64>,
     unexplained_rows: u64,
     unexplained_examples: Smallest<SortedKey, Vec<(usize, Change)>>,
@@ -481,20 +503,38 @@ struct Findings<'a> {
 /// Examples per explanation. The number the user can choose applies to unexplained rows.
 const EVIDENCE_EXAMPLES: usize = 2;
 
-impl<'a> Findings<'a> {
-    fn new(rules: &'a [Vec<Box<dyn Rule>>], chosen: &'a [Vec<Tied>], examples: usize) -> Self {
-        let evidence = |_: &Tied| Evidence {
-            explained: 0,
+impl Evidence {
+    /// One empty entry for each item of `found`.
+    fn empty(found: &[Tied]) -> Vec<Evidence> {
+        let empty = |_: &Tied| Evidence {
+            fits: 0,
             not_changed: 0,
             examples: Smallest::new(EVIDENCE_EXAMPLES),
             counterexamples: Smallest::new(EVIDENCE_EXAMPLES),
         };
+        found.iter().map(empty).collect()
+    }
+
+    fn merge(&mut self, other: Evidence) {
+        self.fits += other.fits;
+        self.not_changed += other.not_changed;
+        self.examples.merge(other.examples);
+        self.counterexamples.merge(other.counterexamples);
+    }
+}
+
+impl<'a> Findings<'a> {
+    fn new(rules: &'a [Vec<Box<dyn Rule>>], chosen: &'a [Choice], examples: usize) -> Self {
         Findings {
             rules,
             chosen,
             evidence: chosen
                 .iter()
-                .map(|explanations| explanations.iter().map(evidence).collect())
+                .map(|choice| Evidence::empty(&choice.explanations))
+                .collect(),
+            partial: chosen
+                .iter()
+                .map(|choice| Evidence::empty(&choice.partial))
                 .collect(),
             unexplained: vec![0; chosen.len()],
             unexplained_rows: 0,
@@ -503,12 +543,11 @@ impl<'a> Findings<'a> {
     }
 
     fn merge(&mut self, other: Findings) {
-        for (mine, theirs) in self.evidence.iter_mut().zip(other.evidence) {
+        let mine = self.evidence.iter_mut().chain(&mut self.partial);
+        let theirs = other.evidence.into_iter().chain(other.partial);
+        for (mine, theirs) in mine.zip(theirs) {
             for (mine, theirs) in mine.iter_mut().zip(theirs) {
-                mine.explained += theirs.explained;
-                mine.not_changed += theirs.not_changed;
-                mine.examples.merge(theirs.examples);
-                mine.counterexamples.merge(theirs.counterexamples);
+                mine.merge(theirs);
             }
         }
         for (mine, theirs) in self.unexplained.iter_mut().zip(other.unexplained) {
@@ -522,12 +561,25 @@ impl<'a> Findings<'a> {
 impl Pass for Findings<'_> {
     fn matched(&mut self, key: &[u8], old: &[Value], new: &[Value], identical: bool) {
         let mut unexplained = Vec::new();
-        for (column, explanations) in self.chosen.iter().enumerate() {
-            if identical && explanations.is_empty() {
+        for (column, choice) in self.chosen.iter().enumerate() {
+            let explanations = &choice.explanations;
+            if identical && explanations.is_empty() && choice.partial.is_empty() {
                 continue;
             }
             let (a, b) = (&old[column], &new[column]);
             let change = || (a.clone(), b.clone());
+
+            // Partial patterns only collect numbers and examples. They have no effect on what follows.
+            for (tied, evidence) in choice.partial.iter().zip(&mut self.partial[column]) {
+                let rule = &self.rules[column][tied[0]];
+                if a.same_as(b) {
+                    evidence.not_changed += u64::from(rule.expects_change_in_row(column, old));
+                } else if rule.explains_in_row(column, old, new) {
+                    evidence.fits += 1;
+                    evidence.examples.offer(SortedKey::new(key), change);
+                }
+            }
+
             let evidence = &mut self.evidence[column];
             // The first of several equally good rules stands for the explanation.
             let rules = explanations.iter().map(|tied| &self.rules[column][tied[0]]);
@@ -545,7 +597,7 @@ impl Pass for Findings<'_> {
                 .find(|(rule, _)| rule.explains_in_row(column, old, new))
             {
                 Some((_, evidence)) => {
-                    evidence.explained += 1;
+                    evidence.fits += 1;
                     evidence.examples.offer(SortedKey::new(key), change);
                 }
                 None => {
@@ -590,7 +642,8 @@ fn build_report(
     };
 
     let mut columns = Vec::new();
-    for (column, evidence) in findings.evidence.into_iter().enumerate() {
+    let found = findings.evidence.into_iter().zip(findings.partial);
+    for (column, (evidence, partial)) in found.enumerate() {
         let changed = counts.changed[column];
         if changed == 0 {
             continue;
@@ -602,13 +655,26 @@ fn build_report(
                 .map(|(key, change)| row_example(key, vec![(column, change)]))
                 .collect()
         };
+        let partial_patterns = findings.chosen[column]
+            .partial
+            .iter()
+            .zip(partial)
+            .map(|(tied, evidence)| PartialPattern {
+                readings: readings(&findings.rules[column], tied),
+                fits: evidence.fits,
+                share: evidence.fits as f64 / changed as f64,
+                not_changed: evidence.not_changed,
+                examples: to_examples(evidence.examples),
+            })
+            .collect();
         let explanations = findings.chosen[column]
+            .explanations
             .iter()
             .zip(evidence)
             .map(|(tied, evidence)| Explanation {
                 readings: readings(&findings.rules[column], tied),
-                explained: evidence.explained,
-                coverage: evidence.explained as f64 / changed as f64,
+                explained: evidence.fits,
+                coverage: evidence.fits as f64 / changed as f64,
                 not_changed: evidence.not_changed,
                 examples: to_examples(evidence.examples),
                 counterexamples: to_examples(evidence.counterexamples),
@@ -620,6 +686,7 @@ fn build_report(
             changed,
             unexplained: findings.unexplained[column],
             explanations,
+            partial_patterns,
         });
     }
 

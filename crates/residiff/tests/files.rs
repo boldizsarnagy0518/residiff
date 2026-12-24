@@ -372,3 +372,48 @@ fn any_ascii_character_can_be_given_but_not_a_quote() {
     let error = compare(&old, &old, &["id".to_string()], &Options::default()).unwrap_err();
     assert!(error.to_string().contains("id|a"), "{error}");
 }
+
+/// 100 rows. In the first `rounded` ones, the new amount has 2 decimals instead of 4. The other amounts
+/// change without a pattern.
+fn partly_rounded(rounded: u32) -> Report {
+    let (mut old, mut new) = ("id,amount\n".to_string(), "id,amount\n".to_string());
+    for i in 0..100_u32 {
+        let before = f64::from(i * 7919 % 1000) + 0.1234;
+        let after = if i < rounded {
+            format!("{before:.2}")
+        } else {
+            format!("{:.4}", before + f64::from(i * i % 97) + 0.3217)
+        };
+        old += &format!("{i},{before:.4}\n");
+        new += &format!("{i},{after}\n");
+    }
+    diff_text(&old, &new)
+}
+
+#[test]
+fn a_partial_pattern_is_shown_but_its_rows_stay_unexplained() {
+    let report = partly_rounded(38);
+    assert_eq!((report.rows.changed, report.rows.unexplained), (100, 100));
+    let column = &report.columns[0];
+    assert_eq!((column.changed, column.unexplained), (100, 100));
+    assert!(column.explanations.is_empty());
+    let [pattern] = column.partial_patterns.as_slice() else {
+        panic!("{}", report.to_text());
+    };
+    assert_eq!((pattern.fits, pattern.share), (38, 0.38));
+    assert_eq!(pattern.readings[0].rule, "rounding");
+    let line = "amount: 38% of the changes (38 of 100) are consistent with: new values rounded to 2 decimals";
+    assert!(report.to_text().contains(line), "{}", report.to_text());
+}
+
+#[test]
+fn a_column_has_an_explanation_or_partial_patterns_but_not_both() {
+    let few = partly_rounded(15);
+    assert!(few.columns[0].partial_patterns.is_empty());
+    assert!(!few.to_text().contains("Partial patterns"));
+
+    let most = partly_rounded(85);
+    assert_eq!(most.rows.unexplained, 15);
+    assert_eq!(most.columns[0].explanations[0].explained, 85);
+    assert!(most.columns[0].partial_patterns.is_empty());
+}

@@ -70,6 +70,8 @@ pub struct ColumnReport {
     pub changed: u64,
     pub unexplained: u64,
     pub explanations: Vec<Explanation>,
+    /// Hints for a column without an explanation. The changes they fit still count as unexplained.
+    pub partial_patterns: Vec<PartialPattern>,
 }
 
 #[derive(Debug, Serialize)]
@@ -84,6 +86,19 @@ pub struct Explanation {
     pub not_changed: u64,
     pub examples: Vec<RowExample>,
     pub counterexamples: Vec<RowExample>,
+}
+
+/// A rule that fits a part of a column's changes, but too few to explain the column.
+#[derive(Debug, Serialize)]
+pub struct PartialPattern {
+    /// More than one reading means that the data does not tell them apart.
+    pub readings: Vec<Reading>,
+    pub fits: u64,
+    /// `fits` as a share of all changes in the column.
+    pub share: f64,
+    /// Rows that should have changed under the first reading but did not.
+    pub not_changed: u64,
+    pub examples: Vec<RowExample>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -208,7 +223,9 @@ impl Report {
                 column.column_type,
                 count(column.changed, "change")
             )?;
-            if column.explanations.is_empty() {
+            if !column.partial_patterns.is_empty() {
+                writeln!(out, "  no rule fits, but see the partial patterns below")?;
+            } else if column.explanations.is_empty() {
                 writeln!(out, "  no rule fits")?;
             }
             for explanation in &column.explanations {
@@ -219,7 +236,10 @@ impl Report {
             }
         }
 
-        // 4. Columns that exist on one side only or changed their type.
+        // 4. Partial patterns.
+        self.write_partial_patterns(out)?;
+
+        // 5. Columns that exist on one side only or changed their type.
         let schema = &self.schema;
         for (label, columns) in [
             ("Columns only in old", &schema.only_in_old),
@@ -237,6 +257,38 @@ impl Report {
             )?;
         }
         self.write_not_compared(out)
+    }
+
+    fn write_partial_patterns(&self, out: &mut String) -> std::fmt::Result {
+        let mut title = "\nPartial patterns. They fit too few changes to explain a column, so these rows still count as unexplained.\n";
+        for column in &self.columns {
+            for pattern in &column.partial_patterns {
+                write!(out, "{title}")?;
+                title = "";
+                let readings: Vec<String> = pattern.readings.iter().map(reading_line).collect();
+                writeln!(
+                    out,
+                    "  {}: {} of the changes ({} of {}) are consistent with: {}",
+                    column.name,
+                    percent(pattern.share),
+                    number(pattern.fits),
+                    number(column.changed),
+                    readings.join(", or: "),
+                )?;
+                if pattern.not_changed > 0 {
+                    writeln!(
+                        out,
+                        "    but {} of {} rows it applies to did not change",
+                        number(pattern.not_changed),
+                        number(pattern.fits + pattern.not_changed)
+                    )?;
+                }
+                for example in &pattern.examples {
+                    writeln!(out, "    example  {}", example_line(example, false))?;
+                }
+            }
+        }
+        Ok(())
     }
 
     fn write_not_compared(&self, out: &mut String) -> std::fmt::Result {
