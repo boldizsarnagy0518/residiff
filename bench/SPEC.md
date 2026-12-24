@@ -140,6 +140,26 @@ cases apart (hard = every case except `easy`), with counts of ambiguous, wrong a
 per rule, false explanation rate at most 1%. Hard-case scores have no limit and
 are published even if poor.
 
+## Partial patterns
+
+Added on 2026-12-24, before the first line of code for it. A partial pattern is an existing rule that fits a part of a
+column's changes, but too few to explain the column. It is shown in a section of its own. Its rows still count as
+unexplained, so nothing above changes: no rule, no limit, no score.
+
+**Limit for showing one.** All of these must hold:
+
+- The column has no explanation.
+- The rule fits at least 20% of the column's changes, and at least 20 rows. If a column has several partial patterns,
+  each one after the first must reach this with changes that no earlier one fits.
+- The rule is seen on as many different changes as an explanation needs (5 for most rules).
+
+Unchanged rows that the rule should have changed do not count against it, but the report shows their number. Otherwise a
+pattern that touches a small part of a large table could never be shown. If two rules fit the same rows and have the same
+number of such unchanged rows, both are shown.
+
+**Test.** The 2,000 noise columns of round 3 (1,000 per group). Expected: no partial pattern. At most 1% may have one.
+If more do, the limit becomes stricter once: 30% instead of 20%. Both results are published. There is no third limit.
+
 ## Known limits of this test
 
 Synthetic data, one table size, no case where two causes hit the same cell, no
