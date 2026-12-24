@@ -44,6 +44,22 @@ def is_rounded(old: str, new: str) -> bool:
     return Decimal(old).quantize(Decimal("0.000001"), ROUND_HALF_UP) == Decimal(new)
 
 
+def follows_a_pattern(before: dict, after: dict, column: str, renamed: dict) -> bool:
+    """Is this change one of the patterns below, a renamed region, or a code moved to the keywords?"""
+    a, b = before[column], after[column]
+    if column in COORDINATES:
+        return is_rounded(a, b)
+    if column == "iso_region":
+        return renamed.get(a) == b
+    if column == "icao_code":
+        return a == "" and b == before["gps_code"]
+    if column in ("gps_code", "local_code"):
+        return b == "" and (after["type"] == "closed" or after["keywords"] == a)
+    if column == "keywords":
+        return a == "" and b in (before["gps_code"], before["local_code"])
+    return False
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path)
@@ -96,7 +112,7 @@ def main() -> None:
         a, b = old[key], new[key]
         print(f"{key} | {a['name']} | {a['municipality']} | {a['iso_region']} -> {b['iso_region']}")
 
-    print("\n## Patterns that residiff did not report")
+    print("\n## Patterns that do not explain a row in the report")
     print("1. Coordinates rounded to 6 decimals")
     for column in COORDINATES:
         keys = [k for k in changed if column in changed[k]]
@@ -118,6 +134,17 @@ def main() -> None:
     emptied = [k for k in changed if old[k]["gps_code"] and not new[k]["gps_code"]]
     closed = [k for k in emptied if old[k]["type"] != "closed" and new[k]["type"] == "closed"]
     print(f"gps_code removed: {len(emptied)}, airport closed at the same time: {len(closed)}")
+
+    print("\n## Partial patterns that residiff reports")
+    for column in report["columns"]:
+        for pattern in column["partial_patterns"]:
+            readings = " OR ".join(r["description"] for r in pattern["readings"])
+            print(f"{column['name']}: {readings}; fits {pattern['fits']} of {column['changed']} changes, "
+                  f"{pattern['not_changed']} rows it applies to did not change")
+
+    print("\n## How much is left without any known pattern?")
+    rest = sum(not all(follows_a_pattern(old[k], new[k], c, pairs) for c in columns) for k, columns in changed.items())
+    print(f"rows with at least one change that follows none of the patterns above: {rest} of {len(changed)}")
 
 
 if __name__ == "__main__":

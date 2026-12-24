@@ -78,7 +78,7 @@ ZA-NP -> ZA-LP: 79 cells; airports with ZA-NP in the new file: 0; airports with 
 597143 | Karaj |  | IR-32 -> IR-30
 610456 | RNAS Culham | Clifton Hampden | GB-U-A -> GB-ENG
 
-## Patterns that residiff did not report
+## Patterns that do not explain a row in the report
 1. Coordinates rounded to 6 decimals
 latitude_deg: 211 of 560 changes (38%)
 longitude_deg: 211 of 557 changes (38%)
@@ -89,3 +89,12 @@ missing icao_code filled in: 244, equal to the old gps_code: 216
 rows in which nothing else changed: 82
 3. Codes removed when an airport was closed
 gps_code removed: 186, airport closed at the same time: 115
+
+## Partial patterns that residiff reports
+latitude_deg: new values rounded to 6 decimals; fits 211 of 560 changes, 14384 rows it applies to did not change
+longitude_deg: new values rounded to 6 decimals; fits 211 of 557 changes, 14421 rows it applies to did not change
+gps_code: values exchanged with column keywords; fits 89 of 252 changes, 57312 rows it applies to did not change
+local_code: values exchanged with column keywords; fits 77 of 203 changes, 51166 rows it applies to did not change
+
+## How much is left without any known pattern?
+rows with at least one change that follows none of the patterns above: 914 of 1120
