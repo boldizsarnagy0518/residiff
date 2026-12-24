@@ -1,0 +1,23 @@
+| rule | cases | planted | correct | ambiguous | missed | wrong | precision | recall | limits |
+|---|---|---|---|---|---|---|---|---|---|
+| `sign_flip` | all | 50 | 50 | 0 | 0 | 0 | 100.0% (92.9–100.0) | 100.0% (92.9–100.0) | pass |
+|  | easy | 0 | 0 | 0 | 0 | 0 | – | – |  |
+|  | hard | 50 | 50 | 0 | 0 | 0 | 100.0% (92.9–100.0) | 100.0% (92.9–100.0) |  |
+| `value_mapping` | all | 0 | 0 | 0 | 0 | 10 | 0.0% (0.0–27.8) | – | **fail** |
+|  | easy | 0 | 0 | 0 | 0 | 0 | – | – |  |
+|  | hard | 0 | 0 | 0 | 0 | 10 | 0.0% (0.0–27.8) | – |  |
+| `value_replaced` | all | 250 | 247 | 0 | 3 | 0 | 100.0% (98.5–100.0) | 98.8% (96.5–99.6) | pass |
+|  | easy | 130 | 130 | 0 | 0 | 0 | 100.0% (97.1–100.0) | 100.0% (97.1–100.0) |  |
+|  | hard | 120 | 117 | 0 | 3 | 0 | 100.0% (96.8–100.0) | 97.5% (92.9–99.1) |  |
+| `copied_column` | all | 250 | 240 | 10 | 0 | 0 | 100.0% (98.4–100.0) | 96.0% (92.8–97.8) | pass |
+|  | easy | 130 | 130 | 0 | 0 | 0 | 100.0% (97.1–100.0) | 100.0% (97.1–100.0) |  |
+|  | hard | 120 | 110 | 10 | 0 | 0 | 100.0% (96.6–100.0) | 91.7% (85.3–95.4) |  |
+
+- False explanations on noise: 0 of 2000, 0.0% (0.0–0.2): pass
+- Partial patterns on noise: 12 of 2000, 0.6% (0.3–1.0): pass
+- `chance_copy` columns with an explanation: 0 of 100, 0.0% (0.0–3.7): pass
+- `near_miss` columns with an explanation: 7 of 100, 7.0% (3.4–13.7): **fail**
+- Decimal commas, recall: 200 of 200, 100.0% (98.1–100.0): pass
+- Decimal commas, precision: 200 of 200, 100.0% (98.1–100.0): pass
+- Unclear commas reported as unclear: 75 of 75, 100.0% (95.1–100.0): pass
+- Other commas left alone (no limit): 75 of 75, 100.0% (95.1–100.0): pass

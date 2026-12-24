@@ -1,0 +1,380 @@
+{
+ "false_explanations": {
+  "successes": 0,
+  "total": 2000,
+  "rate": 0.0,
+  "low": 1.082123705625686e-19,
+  "high": 0.001917047311437806
+ },
+ "too_few_rows_explained": {
+  "successes": 0,
+  "total": 0,
+  "rate": null,
+  "low": 0.0,
+  "high": 1.0
+ },
+ "exact_type": {
+  "successes": 0,
+  "total": 0,
+  "rate": null,
+  "low": 0.0,
+  "high": 1.0
+ },
+ "rules": {
+  "sign_flip": {
+   "all": {
+    "planted": 50,
+    "correct": 50,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 50,
+     "total": 50,
+     "rate": 1.0,
+     "low": 0.9286523998213858,
+     "high": 0.9999999999999998
+    },
+    "recall": {
+     "successes": 50,
+     "total": 50,
+     "rate": 1.0,
+     "low": 0.9286523998213858,
+     "high": 0.9999999999999998
+    }
+   },
+   "easy": {
+    "planted": 0,
+    "correct": 0,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 0,
+     "total": 0,
+     "rate": null,
+     "low": 0.0,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 0,
+     "total": 0,
+     "rate": null,
+     "low": 0.0,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 50,
+    "correct": 50,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 50,
+     "total": 50,
+     "rate": 1.0,
+     "low": 0.9286523998213858,
+     "high": 0.9999999999999998
+    },
+    "recall": {
+     "successes": 50,
+     "total": 50,
+     "rate": 1.0,
+     "low": 0.9286523998213858,
+     "high": 0.9999999999999998
+    }
+   },
+   "cases": {
+    "comma_clear": {
+     "correct": 50
+    }
+   }
+  },
+  "value_mapping": {
+   "all": {
+    "planted": 0,
+    "correct": 0,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 10,
+    "precision": {
+     "successes": 0,
+     "total": 10,
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.2775328030260577
+    },
+    "recall": {
+     "successes": 0,
+     "total": 0,
+     "rate": null,
+     "low": 0.0,
+     "high": 1.0
+    }
+   },
+   "easy": {
+    "planted": 0,
+    "correct": 0,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 0,
+     "total": 0,
+     "rate": null,
+     "low": 0.0,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 0,
+     "total": 0,
+     "rate": null,
+     "low": 0.0,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 0,
+    "correct": 0,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 10,
+    "precision": {
+     "successes": 0,
+     "total": 10,
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.2775328030260577
+    },
+    "recall": {
+     "successes": 0,
+     "total": 0,
+     "rate": null,
+     "low": 0.0,
+     "high": 1.0
+    }
+   },
+   "cases": {}
+  },
+  "value_replaced": {
+   "all": {
+    "planted": 250,
+    "correct": 247,
+    "ambiguous": 0,
+    "missed": 3,
+    "wrong": 0,
+    "precision": {
+     "successes": 247,
+     "total": 247,
+     "rate": 1.0,
+     "low": 0.9846857098566234,
+     "high": 0.9999999999999998
+    },
+    "recall": {
+     "successes": 247,
+     "total": 250,
+     "rate": 0.988,
+     "low": 0.9653192193117143,
+     "high": 0.9959106801512487
+    }
+   },
+   "easy": {
+    "planted": 130,
+    "correct": 130,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 130,
+     "total": 130,
+     "rate": 1.0,
+     "low": 0.9712984383657759,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 130,
+     "total": 130,
+     "rate": 1.0,
+     "low": 0.9712984383657759,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 120,
+    "correct": 117,
+    "ambiguous": 0,
+    "missed": 3,
+    "wrong": 0,
+    "precision": {
+     "successes": 117,
+     "total": 117,
+     "rate": 1.0,
+     "low": 0.9682107538517098,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 117,
+     "total": 120,
+     "rate": 0.975,
+     "low": 0.9290699661552765,
+     "high": 0.9914618252964924
+    }
+   },
+   "cases": {
+    "other_changes": {
+     "correct": 47,
+     "missed": 3
+    },
+    "lookalike": {
+     "correct": 20
+    },
+    "easy": {
+     "correct": 130
+    },
+    "missing_values": {
+     "correct": 20
+    },
+    "few_rows": {
+     "correct": 30
+    }
+   }
+  },
+  "copied_column": {
+   "all": {
+    "planted": 250,
+    "correct": 240,
+    "ambiguous": 10,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 240,
+     "total": 240,
+     "rate": 1.0,
+     "low": 0.9842460798138267,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 240,
+     "total": 250,
+     "rate": 0.96,
+     "low": 0.9279472761006492,
+     "high": 0.9781300881472257
+    }
+   },
+   "easy": {
+    "planted": 130,
+    "correct": 130,
+    "ambiguous": 0,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 130,
+     "total": 130,
+     "rate": 1.0,
+     "low": 0.9712984383657759,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 130,
+     "total": 130,
+     "rate": 1.0,
+     "low": 0.9712984383657759,
+     "high": 1.0
+    }
+   },
+   "hard": {
+    "planted": 120,
+    "correct": 110,
+    "ambiguous": 10,
+    "missed": 0,
+    "wrong": 0,
+    "precision": {
+     "successes": 110,
+     "total": 110,
+     "rate": 1.0,
+     "low": 0.9662560641874632,
+     "high": 1.0
+    },
+    "recall": {
+     "successes": 110,
+     "total": 120,
+     "rate": 0.9166666666666666,
+     "low": 0.8533776777514769,
+     "high": 0.9541063498377941
+    }
+   },
+   "cases": {
+    "partial": {
+     "correct": 30
+    },
+    "lookalike": {
+     "ambiguous": 10,
+     "correct": 10
+    },
+    "easy": {
+     "correct": 130
+    },
+    "few_rows": {
+     "correct": 30
+    },
+    "other_changes": {
+     "correct": 40
+    }
+   }
+  }
+ },
+ "partial_patterns_on_noise": {
+  "successes": 12,
+  "total": 2000,
+  "rate": 0.006,
+  "low": 0.003435594362192201,
+  "high": 0.010458448381508353
+ },
+ "explained_without_cause": {
+  "chance_copy": {
+   "successes": 0,
+   "total": 100,
+   "rate": 0.0,
+   "low": 0.0,
+   "high": 0.03699349876899627
+  },
+  "near_miss": {
+   "successes": 7,
+   "total": 100,
+   "rate": 0.07,
+   "low": 0.0343192608798127,
+   "high": 0.13749514806152413
+  }
+ },
+ "decimal_commas": {
+  "comma_no": {
+   "successes": 75,
+   "total": 75,
+   "rate": 1.0,
+   "low": 0.9512761567859911,
+   "high": 1.0
+  },
+  "comma_clear": {
+   "successes": 200,
+   "total": 200,
+   "rate": 1.0,
+   "low": 0.9811546733310369,
+   "high": 0.9999999999999998
+  },
+  "yes_is_right": {
+   "successes": 200,
+   "total": 200,
+   "rate": 1.0,
+   "low": 0.9811546733310369,
+   "high": 0.9999999999999998
+  },
+  "comma_unclear": {
+   "successes": 75,
+   "total": 75,
+   "rate": 1.0,
+   "low": 0.9512761567859911,
+   "high": 1.0
+  }
+ }
+}
