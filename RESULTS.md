@@ -2,14 +2,14 @@
 
 Raw results are in `bench/results/`.
 
-| | generated data, hidden test, round 3 | real data, one table |
-|---|---|---|
-| what was compared | 382 file pairs with planted changes | 86,000 airports, three months apart |
-| changes explained | 94.4% to 100% of the planted columns, depending on the rule | 60 of 1,120 rows, 5.4% |
-| ambiguous | 44 of 3,250 planted columns | 0 rows |
-| wrong or misleading | 1 explanation | 1 of 50 checked rows |
+| | generated data, hidden test | real data: airports | real data: railway stations |
+|---|---|---|---|
+| compared | 382 file pairs with planted changes | 86,000 rows, three months apart | 72,000 rows, three months apart |
+| changes explained | 94.4% to 100% of the planted columns, depending on the rule | **60 of 1,120 rows, 5.4%** | **0 of 324 rows** |
+| ambiguous | 44 of 3,250 planted columns | 0 rows | 0 rows |
+| wrong or misleading | 1 explanation | 1 of 50 checked rows | no explanation to check |
 
-The left column says how well residiff names a change that follows one of its rules. The right one says how rare such changes can be.
+The generated data shows how well residiff names a change that follows one of its rules. The real data shows how rare such changes can be.
 
 ## 1. Generated data: are the explanations right?
 
@@ -79,7 +79,7 @@ Exact type of time shift: 70.8% in round 1, 97.5% in round 2. Random changes exp
 - The spec was changed once, before any result of the second group: "old text was composed" and "new text is decomposed" count as the same answer.
 - The checker of the hidden data reported one fault in round 2: in one of 2,689 columns, one row that should have changed did not. The data was not changed. residiff got that column right. Rounds 1 and 3 had no fault.
 - The raw files of group 2 list whitespace and case as failed in rounds 1 and 2, because the rule was not planted there and any answer lowers its precision to 0%. The tables above combine both groups.
-- Real data is messier, see section 2. No generated table has two causes in one cell, and every table has 2,000 rows.
+- Real data is messier, see sections 2 and 3. No generated table has two causes in one cell, and every table has 2,000 rows.
 
 ### Repeating it
 
@@ -130,9 +130,51 @@ So it says "no rule fits", which is true for the column and hides a pattern that
 
 **Codes removed from closed airports.** 186 airports lost their `gps_code`, 115 of them were closed in the same period. residiff looks at each column alone and cannot see that.
 
-One table is not a sample. Another one, such as an export after a system change, may give a very different picture.
+**What is left.** In 914 of the 1,120 rows, at least one change follows none of these patterns. Those look like individual edits.
 
-## 3. Are the differences right?
+Partial patterns (section 4) were added after this test and because of it. residiff now shows the rounded coordinates, and also a pattern that the check by hand had not found: 89 of 252 changes in `gps_code` and 77 of 203 in `local_code` are codes that moved to the empty column `keywords`. All these rows still count as unexplained, so the table above is the same.
+
+## 3. Real data: stations.csv
+
+Measured on 2026-12-24 with two versions of [stations.csv](https://github.com/trainline-eu/stations) from Trainline, European railway stations. The data is available under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+Old: 2026-09-16, commit `936d193e`. New: 2026-12-16, commit `d379d236`. Key: `id`. Table and versions were fixed in `bench/SPEC.md` before the first run. Nothing was changed afterwards.
+
+| | rows |
+|---|---|
+| in both files and changed | 324 |
+| explained | **0** |
+| ambiguous | 0 |
+| **unexplained** | **324 (100%)** |
+| added, removed | 64, 0 |
+
+No partial pattern was shown either. A separate script, `bench/check_stations.py`, found the same counts in the raw files, also for each of the 23 changed columns.
+
+**This is a bad result, and not only because of the data.** In 210 of the 324 rows, the only change is `Europe/Kiev → Europe/Kyiv`. Every station with the old name got the new one. A person sees that at once, and residiff says "no rule fits".
+The reason is a decision made on purpose: a rename of codes needs at least two different codes, because many rows that all go from A to B are a single observation. Here that is too strict.
+
+In 97 of the other 114 rows, the station code of a railway company was filled in. For the four companies with an on/off column next to the code, 45 of 54 new codes came together with a switch from `f` to `t`. residiff has no rule for that.
+
+Two tables are not a sample. Both are lists maintained by many people. An export after a system change, for which the rules were written, may give a very different picture.
+
+## 4. Partial patterns
+
+A partial pattern is a rule that fits a part of a column's changes, but too few to explain the column. The report shows it in a section of its own, and its rows still count as unexplained.
+The test counts partial patterns in columns with random changes, where every one is false. `bench/SPEC.md` allowed at most 1% and was written before the code.
+
+| version | data | columns with a false partial pattern | |
+|---|---|---|---|
+| 1. fits at least 20% of the changes | round 3 | 109 of 2,000, 5.5% (4.5–6.5) | **fail** |
+| 2. at least 30% | round 3 | 73 of 2,000, 3.7% (2.9–4.6) | **fail** |
+| 3. at least 30%, no renamed codes | new seed `0x9a783eb7` | 7 of 2,000, 0.35% (0.17–0.72) | pass |
+
+- The spec allowed one stricter limit, version 2. Version 3 is one change more, made after seeing why version 2 failed: 65 of its 73 false patterns were renamed codes, which fit a part of any column of small numbers.
+- On the data of round 3, version 3 has 8 of 2,000. That number proves nothing, because the change was found there. So version 3 was measured once on new data, with the decision to remove the feature if it failed.
+- The new data comes from the same generator. It says little about other kinds of random changes.
+- A partial pattern can also be true and unimportant. That is why the report shows how many rows the rule applies to that did not change.
+
+**Nothing else changed.** On all 1,145 file pairs of the three hidden rounds, the version before and this one give the same JSON, text and exit code, apart from the partial patterns. So do the 383 new pairs. All outputs of `bench/check_partial.py` are in `bench/results/partial.txt`.
+
+## 5. Are the differences right?
 
 `bench/check_with_duckdb.py` compares all counts with a DuckDB query that shares no code with residiff: added, removed, changed, changed per column and repeated keys.
 With 50,000 rows, 3 seeds, and CSV, Parquet and mixed files, 9 of 9 comparisons were identical. The mixed ones ran with a 2 MB limit, which forces the parts to be split again.
@@ -141,7 +183,7 @@ Support for semicolons was added after the last hidden round. On all 1,145 file 
 
 Property tests check on random tables that a file equals itself, that swapping the files mirrors the report, that row order does not matter, and that counts match a simple calculation.
 
-## 4. Speed and memory
+## 6. Speed and memory
 
 `bench/speed.py` compares two tables with 1,000,000 rows and 10 columns, of which 2% of the rows changed. Laptop with an Intel i5-1335U, 16 GB of memory, Windows 11.
 Measured on 2026-12-23 with commit `2e6abae`. Five runs per tool, taking turns. Time includes starting the program. Memory is the highest value of the five runs.
@@ -162,3 +204,12 @@ Measured on 2026-12-23 with commit `2e6abae`. Five runs per tool, taking turns. 
 
 **Larger files.** With 5,000,000 rows and `--memory 256`, residiff needed 22 s and 200 MB for 1,278 MB of CSV, and 14 s and 190 MB for 704 MB of Parquet (one run each).
 Five times the rows took 200 MB instead of 170 MB. A file larger than the 16 GB of this machine was not tried.
+
+## Future work
+
+Seen in the real data, and not built:
+
+- One code renamed in every row, such as `Europe/Kiev → Europe/Kyiv`.
+- A value copied from another column, such as `icao_code` from `gps_code`.
+- Values cleared or filled in together with a change in another column, such as the codes of closed airports.
+- Telling a renamed code from a row that moved to another, existing code.

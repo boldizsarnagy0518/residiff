@@ -1,5 +1,11 @@
 # residiff
 
+residiff compares two CSV or Parquet tables by key. It is good at naming systematic changes: shifted times, rounded or rescaled numbers, renamed codes, broken encodings. The rows that **no rule explains** come first.
+
+**On real data it explains little.** In two public tables, most changes were individual edits: 60 of 1,444 changed rows got an explanation. It missed patterns that a person sees at once.
+
+Made-up example:
+
 ```
 > residiff orders_old.csv orders_new.csv --key order_id --examples 1
 orders_old.csv → orders_new.csv   key: order_id
@@ -36,22 +42,17 @@ note (text): 39 changes
   no rule fits
 ```
 
-residiff compares two CSV or Parquet tables by key. It describes systematic changes and shows the rows that **no rule explains**. It says "consistent with", never "caused by". The orders above are made up (`examples/make_orders.py`).
-
 ## Why I built this
 
 I wanted a serious Rust project in an area I work in. When two versions of a table differ, most tools show me which rows changed, but I still have to work out why. residiff tries to explain the differences and says clearly which ones it cannot explain.
 
 ## Does it work?
 
-| data | result |
-|---|---|
-| generated, hidden test | 13 rules: each at least 99% precision, 94% recall |
-| real: [airports](https://github.com/davidmegginson/ourairports-data), three months apart | of 1,120 changed rows, 60 explained, 0 ambiguous, 1,060 unexplained |
+- Generated data, hidden test: 13 rules, each with at least 99% precision and 94% recall.
+- Real [airports](https://github.com/davidmegginson/ourairports-data): 60 of 1,120 changed rows explained, 1 of 50 checked was misleading.
+- Real [railway stations](https://github.com/trainline-eu/stations): 0 of 324. A time zone renamed in 210 rows was missed.
 
-On the real data, 1 of 50 checked explanations was misleading, and three patterns were missed.
-
-A DuckDB query finds the same differences about twice as fast. The value here is the explanation and low memory use, not speed. See [RESULTS.md](RESULTS.md).
+DuckDB finds the same differences about twice as fast. The value here is the explanation and low memory use, not speed. See [RESULTS.md](RESULTS.md).
 
 ## Use
 
@@ -63,18 +64,18 @@ Exit codes: 0 equal, 1 different, 2 error. Options: `--json`, `--delimiter ";"`.
 
 ## Limitations
 
-- Patterns behind less than 80% of a column's changes are not reported.
-- No rule for constant offsets, inverted booleans or two causes in one cell.
-- CSV dates must be ISO; `2,50` is text.
+- **Decimal commas:** `2,50` is read as text, so number rules fail.
+- CSV dates must be ISO.
+- A rule must fit 80% of a column's changes. From 30%, it is a partial pattern.
 
 ## Similar projects, checked 2026-12-23
 
-- [alekseidonskikh/whydiff](https://github.com/alekseidonskikh/whydiff): many of the same causes, for PostgreSQL and DuckDB. Planned: CSV, Parquet.
-- [alangan17/whydiff](https://github.com/alangan17/whydiff): keys, duplicates, date boundaries in DuckDB; dbt.
-- [theammarngp-makes/whydiff](https://github.com/theammarngp-makes/whydiff): splits the gap between two SQL metrics.
-- [koala-diff](https://github.com/godalida/koala-diff): file comparison, HTML reports. Planned: command line.
-- [datadiffer](https://github.com/gauthierpiarrette/datadiffer): where changes concentrate. Planned: BigQuery.
-- [reladiff](https://github.com/erezsh/reladiff): tables across databases.
+- [alekseidonskikh/whydiff](https://github.com/alekseidonskikh/whydiff): many of the same causes, for PostgreSQL, DuckDB
+- [alangan17/whydiff](https://github.com/alangan17/whydiff): keys, duplicates
+- [theammarngp-makes/whydiff](https://github.com/theammarngp-makes/whydiff): SQL metrics
+- [koala-diff](https://github.com/godalida/koala-diff): HTML reports
+- [datadiffer](https://github.com/gauthierpiarrette/datadiffer): where changes concentrate
+- [reladiff](https://github.com/erezsh/reladiff): across databases
 
 ## Licence
 

@@ -1,0 +1,69 @@
+Output of bench/check_partial.py. "hidden1r3" is group 1, round 3. "partial1" is group 1 with the seed 0x9a783eb7.
+
+## Version 1: at least 20% of the changes, all rules. Failed.
+hidden1r3: noise columns with a partial pattern: 52 of 1000
+hidden1r3: planted columns with a partial pattern: 0 of 1200
+hidden1r3: too_few columns with a partial pattern: 0 of 100
+hidden1r3: unchanged columns with a partial pattern: 0 of 407
+  noise, rounding: 6 patterns
+  noise, scaling: 11 patterns
+  noise, value_mapping: 40 patterns
+hidden2r3: noise columns with a partial pattern: 57 of 1000
+hidden2r3: planted columns with a partial pattern: 3 of 1920
+hidden2r3: too_few columns with a partial pattern: 0 of 100
+hidden2r3: unchanged columns with a partial pattern: 0 of 532
+  noise, rounding: 2 patterns
+  noise, scaling: 14 patterns
+  noise, value_mapping: 45 patterns
+  planted, null_equivalent: 3 patterns
+
+## Version 2: at least 30%. Failed.
+hidden1r3: noise columns with a partial pattern: 26 of 1000
+hidden1r3: planted columns with a partial pattern: 0 of 1200
+hidden1r3: too_few columns with a partial pattern: 0 of 100
+hidden1r3: unchanged columns with a partial pattern: 0 of 407
+  noise, scaling: 1 patterns
+  noise, value_mapping: 25 patterns
+hidden2r3: noise columns with a partial pattern: 47 of 1000
+hidden2r3: planted columns with a partial pattern: 3 of 1920
+hidden2r3: too_few columns with a partial pattern: 0 of 100
+hidden2r3: unchanged columns with a partial pattern: 0 of 532
+  noise, scaling: 8 patterns
+  noise, value_mapping: 40 patterns
+  planted, null_equivalent: 3 patterns
+
+## Version 3: at least 30%, without renamed codes. On the data that led to this change, so it proves nothing.
+hidden1r3: noise columns with a partial pattern: 1 of 1000
+hidden1r3: planted columns with a partial pattern: 0 of 1200
+hidden1r3: too_few columns with a partial pattern: 0 of 100
+hidden1r3: unchanged columns with a partial pattern: 0 of 407
+  noise, scaling: 1 patterns
+hidden2r3: noise columns with a partial pattern: 7 of 1000
+hidden2r3: planted columns with a partial pattern: 3 of 1920
+hidden2r3: too_few columns with a partial pattern: 0 of 100
+hidden2r3: unchanged columns with a partial pattern: 0 of 532
+  noise, scaling: 8 patterns
+  planted, null_equivalent: 3 patterns
+
+## Version 3 on new data, measured once. Passed.
+partial1: noise columns with a partial pattern: 6 of 1000
+partial1: planted columns with a partial pattern: 0 of 1200
+partial1: too_few columns with a partial pattern: 0 of 100
+partial1: unchanged columns with a partial pattern: 0 of 383
+  noise, scaling: 6 patterns
+partial2: noise columns with a partial pattern: 1 of 1000
+partial2: planted columns with a partial pattern: 3 of 1920
+partial2: too_few columns with a partial pattern: 0 of 100
+partial2: unchanged columns with a partial pattern: 0 of 523
+  noise, scaling: 2 patterns
+  planted, null_equivalent: 3 patterns
+
+## Version 3 compared with commit 2e6abae, apart from the partial patterns
+hidden1: same as before: 165 of 165
+hidden1r2: same as before: 166 of 166
+hidden1r3: same as before: 165 of 165
+hidden2: same as before: 214 of 214
+hidden2r2: same as before: 218 of 218
+hidden2r3: same as before: 217 of 217
+partial1: same as before: 164 of 164
+partial2: same as before: 219 of 219
