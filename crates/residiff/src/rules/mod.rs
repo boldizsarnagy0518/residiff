@@ -81,8 +81,8 @@ pub trait Rule: Send + Sync {
         0.0
     }
 
-    /// The old value, for the rule about one value that was replaced everywhere.
-    fn replaced_value(&self) -> Option<&Value> {
+    /// The old and the new value, for the rule about one value that was replaced everywhere.
+    fn replaced_value(&self) -> Option<(&Value, &Value)> {
         None
     }
 

@@ -63,8 +63,8 @@ impl Rule for ValueReplaced {
         self.old.same_as(value)
     }
 
-    fn replaced_value(&self) -> Option<&Value> {
-        Some(&self.old)
+    fn replaced_value(&self) -> Option<(&Value, &Value)> {
+        Some((&self.old, &self.new))
     }
 }
 

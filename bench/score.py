@@ -20,6 +20,7 @@ GROUPS = {
         "day_month_swap", "float32_cast", "sign_flip", "unicode", "wrong_encoding",
         "null_equivalent", "value_mapping", "swapped_columns",
     ],
+    3: ["value_replaced", "copied_column"],  # version 0.2.0
 }
 FACTOR_TOLERANCE = 1e-3
 LIMITS = {"precision": 0.95, "recall": 0.90, "false_explanations": 0.01}
@@ -89,8 +90,26 @@ def score_column(label: dict, explanations: list[dict]) -> tuple[list[str], list
     return outcomes, wrong
 
 
-def run_pair(program: Path, folder: Path) -> dict[str, list[dict]]:
-    """Runs residiff on one pair and returns the explanations per column."""
+def score_commas(label: dict, column: dict | None, answer: dict) -> dict[str, bool]:
+    """Judges the answers about decimal commas in one column. `answer` is what the report says per file."""
+    wanted = label.get("decimal_comma", {"old": "no", "new": "no"})
+    right = answer == wanted
+    if label["case"] == "comma_clear":
+        if label["planted"]:
+            outcomes, wrong = score_column(label, column["explanations"] if column else [])
+            right = right and outcomes == ["correct"] and not wrong
+        else:
+            right = right and column is None
+    files_with_yes = {file for file, text in answer.items() if text == "yes"}
+    return {
+        "right": right,
+        "says_yes": bool(files_with_yes),
+        "yes_is_right": files_with_yes == {file for file, text in wanted.items() if text == "yes"},
+    }
+
+
+def run_pair(program: Path, folder: Path) -> dict:
+    """Runs residiff on one pair and returns its report."""
     old = next(folder.glob("old.*"))
     new = next(folder.glob("new.*"))
     result = subprocess.run(
@@ -99,7 +118,7 @@ def run_pair(program: Path, folder: Path) -> dict[str, list[dict]]:
     )
     if result.returncode not in (0, 1):
         raise RuntimeError(f"{folder.name}: exit code {result.returncode}: {result.stderr}")
-    return {c["name"]: c["explanations"] for c in json.loads(result.stdout)["columns"]}
+    return json.loads(result.stdout)
 
 
 def rate(successes: int, total: int) -> dict:
@@ -115,16 +134,35 @@ def score(folder: Path, program: Path, show_misses: int) -> dict:
     pairs = sorted({label["pair"] for label in labels})
     with ThreadPoolExecutor(max_workers=6) as pool:
         reports = dict(zip(pairs, pool.map(lambda p: run_pair(program, folder / p), pairs)))
+    columns = {(p, c["name"]): c for p, report in reports.items() for c in report["columns"]}
+    comma_answers = {
+        (p, c["column"]): {"old": c["old"], "new": c["new"]}
+        for p, report in reports.items() for c in report["schema"].get("decimal_commas", [])
+    }
 
     outcomes = defaultdict(lambda: defaultdict(int))  # (rule, case) -> outcome -> count
     wrong = defaultdict(lambda: defaultdict(int))  # rule -> kind of column -> count
     exact_type = [0, 0]
     noise = [0, 0]
     too_few = [0, 0]
+    explained = defaultdict(lambda: [0, 0])  # columns without any cause: near_miss, chance_copy
+    partial_on_noise = [0, 0]
+    commas = defaultdict(lambda: [0, 0])
     misses = []
     for label in labels:
-        explanations = reports[label["pair"]].get(label["column"], [])
+        column = columns.get((label["pair"], label["column"]))
+        explanations = column["explanations"] if column else []
         case = label["case"]
+        answer = comma_answers.get((label["pair"], label["column"]), {"old": "no", "new": "no"})
+        judged = score_commas(label, column, answer)
+        if case.startswith("comma_"):
+            commas[case][1] += 1
+            commas[case][0] += judged["right"]
+        if judged["says_yes"]:
+            commas["yes_is_right"][1] += 1
+            commas["yes_is_right"][0] += judged["yes_is_right"]
+        if (case.startswith("comma_") or judged["says_yes"]) and not judged["right"]:
+            misses.append((label.get("decimal_comma"), f"commas {answer}", label, explanations))
         results, wrong_rules = score_column(label, explanations)
         for planted, outcome in zip(label["planted"], results):
             if case == "too_few":
@@ -139,6 +177,11 @@ def score(folder: Path, program: Path, show_misses: int) -> dict:
         if case == "noise":
             noise[1] += 1
             noise[0] += bool(explanations)
+            partial_on_noise[1] += 1
+            partial_on_noise[0] += bool(column and column.get("partial_patterns"))
+        if case in ("near_miss", "chance_copy"):
+            explained[case][1] += 1
+            explained[case][0] += bool(explanations)
         if case == "too_few":
             # Any explanation is an error here, even the right one: the rows do not support it.
             too_few[1] += 1
@@ -161,6 +204,10 @@ def score(folder: Path, program: Path, show_misses: int) -> dict:
         "exact_type": rate(*exact_type),
         "rules": {},
     }
+    if commas["comma_clear"][1]:
+        result["partial_patterns_on_noise"] = rate(*partial_on_noise)
+        result["explained_without_cause"] = {case: rate(*counts) for case, counts in explained.items()}
+        result["decimal_commas"] = {name: rate(*counts) for name, counts in commas.items()}
     rules = sorted({rule for rule, _ in outcomes} | set(wrong), key=lambda r: rule_order(r))
     for rule in rules:
         result["rules"][rule] = {
@@ -173,7 +220,7 @@ def score(folder: Path, program: Path, show_misses: int) -> dict:
 
 
 def rule_order(rule: str) -> int:
-    every = GROUPS[1] + GROUPS[2]
+    every = sum(GROUPS.values(), [])
     return every.index(rule) if rule in every else len(every)
 
 
@@ -230,9 +277,14 @@ def to_markdown(result: dict) -> str:
     lines += [
         "",
         f"- False explanations on noise: {noise['successes']} of {noise['total']}, {show(noise)}: {verdict}",
-        f"- Explained despite too few rows: {result['too_few_rows_explained']['successes']} "
-        f"of {result['too_few_rows_explained']['total']}",
     ]
+    if result["too_few_rows_explained"]["total"]:
+        lines.append(
+            f"- Explained despite too few rows: {result['too_few_rows_explained']['successes']} "
+            f"of {result['too_few_rows_explained']['total']}"
+        )
+    if "decimal_commas" in result:
+        lines += version_2_lines(result)
     if result["exact_type"]["total"]:
         exact = result["exact_type"]
         lines.append(
@@ -240,6 +292,27 @@ def to_markdown(result: dict) -> str:
             f"{exact['successes']} of {exact['total']}, {show(exact)}"
         )
     return "\n".join(lines)
+
+
+def version_2_lines(result: dict) -> list[str]:
+    """The limits that came with version 0.2.0."""
+    def line(text: str, r: dict, passed: bool) -> str:
+        return f"- {text}: {r['successes']} of {r['total']}, {show(r)}: {'pass' if passed else '**fail**'}"
+
+    partial = result["partial_patterns_on_noise"]
+    lines = [line("Partial patterns on noise", partial, partial["rate"] <= LIMITS["false_explanations"])]
+    for case, r in sorted(result["explained_without_cause"].items()):
+        lines.append(line(f"`{case}` columns with an explanation", r, r["rate"] <= 0.01))
+    commas = result["decimal_commas"]
+    for name, text, limit in [
+        ("comma_clear", "Decimal commas, recall", 0.90),
+        ("yes_is_right", "Decimal commas, precision", 0.95),
+        ("comma_unclear", "Unclear commas reported as unclear", 0.90),
+        ("comma_no", "Other commas left alone (no limit)", 0.0),
+    ]:
+        r = commas[name]
+        lines.append(line(text, r, r["rate"] is not None and r["rate"] >= limit))
+    return lines
 
 
 def main() -> None:

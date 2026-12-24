@@ -9,6 +9,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::value::Value;
+
 /// A rule must explain at least this many changed rows.
 pub const MIN_ROWS: u64 = 20;
 /// The reported rules together must explain at least this share of the column's changes.
@@ -55,15 +57,43 @@ pub struct TestCounts {
     pub unchanged: HashMap<RuleSet, u64>,
     /// Hashes of different changes that each rule explains, no more than the rule needs.
     pub distinct: Vec<HashSet<u64>>,
-    /// Only for the rule about one value: changed rows that had this value, whatever the new one is.
-    pub changed_with_value: Vec<u64>,
+    /// Only for the rule about one value.
+    pub values: Vec<ValueCounts>,
+}
+
+/// Rows that hold one of the two values of a replacement A → B in the old file.
+#[derive(Clone, Default)]
+pub struct ValueCounts {
+    pub with_a: u64,
+    pub with_b: u64,
+    pub changed_from_b: u64,
+    pub from_b_to_a: u64,
+}
+
+impl ValueCounts {
+    pub fn add(&mut self, (a, b): (&Value, &Value), old: &Value, new: &Value) {
+        if a.same_as(old) {
+            self.with_a += 1;
+        } else if b.same_as(old) {
+            self.with_b += 1;
+            self.changed_from_b += u64::from(!old.same_as(new));
+            self.from_b_to_a += u64::from(a.same_as(new));
+        }
+    }
+
+    fn merge(&mut self, other: &ValueCounts) {
+        self.with_a += other.with_a;
+        self.with_b += other.with_b;
+        self.changed_from_b += other.changed_from_b;
+        self.from_b_to_a += other.from_b_to_a;
+    }
 }
 
 impl TestCounts {
     pub fn new(rules: usize) -> Self {
         TestCounts {
             distinct: vec![HashSet::new(); rules],
-            changed_with_value: vec![0; rules],
+            values: vec![ValueCounts::default(); rules],
             ..TestCounts::default()
         }
     }
@@ -78,12 +108,8 @@ impl TestCounts {
         for (mine, theirs) in self.distinct.iter_mut().zip(other.distinct) {
             mine.extend(theirs);
         }
-        for (mine, theirs) in self
-            .changed_with_value
-            .iter_mut()
-            .zip(other.changed_with_value)
-        {
-            *mine += theirs;
+        for (mine, theirs) in self.values.iter_mut().zip(&other.values) {
+            mine.merge(theirs);
         }
     }
 
@@ -97,27 +123,34 @@ impl TestCounts {
         sum_where(&self.unchanged, |set| set & bit(rule) != 0)
     }
 
-    /// Only for the rule about one value: all rows that had this value in the old file.
-    pub fn rows_with_value(&self, rule: usize) -> u64 {
-        self.changed_with_value[rule] + self.unchanged_against(rule)
-    }
-
     /// Does the rule fit too many changes for a coincidence?
     fn beats_chance(&self, rule: usize, needs: &Needs) -> bool {
         let changed = self.changed.values().sum();
         strength(self.explained_by(bit(rule)), changed, needs.chance) >= MIN_STRENGTH
     }
 
-    /// The same question for the rule about one value. In a column where nearly every value changed, it
-    /// means nothing that this one is gone. So the other rows show how likely a change is.
+    /// The same question for the rule about one value A → B. In a column where nearly every value changed,
+    /// it means nothing that A is gone. So the other rows show how likely a change is.
     fn replacement_beats_chance(&self, rule: usize) -> bool {
-        let rows = self.rows_with_value(rule);
+        let share = |part: u64, all: u64| part as f64 / all.max(1) as f64;
+        let values = &self.values[rule];
         let changed: u64 = self.changed.values().sum();
         let unchanged: u64 = self.unchanged.values().sum();
-        let other_rows = changed + unchanged - rows;
-        let other_changed = changed - self.changed_with_value[rule];
-        let chance = other_changed as f64 / other_rows.max(1) as f64;
-        strength(self.explained_by(bit(rule)), rows, chance) >= MIN_STRENGTH
+
+        // Rows without A.
+        let rows = changed + unchanged - values.with_a;
+        let changes = changed - (values.with_a - self.unchanged_against(rule));
+        // Rows without A and B. If B is very common and cells are drawn again at random, then most B stay B,
+        // and only these rows show how much really changed.
+        let other_rows = rows - values.with_b;
+        let second = if other_rows >= MIN_ROWS {
+            share(changes - values.changed_from_b, other_rows)
+        } else {
+            // Values that were mixed at random go from B to A as often as from A to B.
+            share(values.from_b_to_a, values.with_a).min(1.0)
+        };
+        let chance = share(changes, rows).max(second);
+        strength(self.explained_by(bit(rule)), values.with_a, chance) >= MIN_STRENGTH
     }
 }
 
@@ -218,7 +251,7 @@ pub fn choose(counts: &TestCounts, needs: &[Needs]) -> Vec<Tied> {
 pub fn add_replaced_values(counts: &TestCounts, needs: &[Needs], explanations: &mut Vec<Tied>) {
     let mut replaced: Vec<usize> = (0..needs.len())
         .filter(|&r| needs[r].one_value)
-        .filter(|&r| counts.explained_by(bit(r)) == counts.rows_with_value(r))
+        .filter(|&r| counts.explained_by(bit(r)) == counts.values[r].with_a)
         .filter(|&r| counts.replacement_beats_chance(r))
         .collect();
 
@@ -250,7 +283,7 @@ pub fn add_replaced_values(counts: &TestCounts, needs: &[Needs], explanations: &
 
 /// True if a value was replaced nearly everywhere, but not everywhere.
 fn nearly_replaced(counts: &TestCounts, rule: usize) -> bool {
-    let rows = counts.rows_with_value(rule);
+    let rows = counts.values[rule].with_a;
     let hits = counts.explained_by(bit(rule));
     hits < rows
         && hits as f64 >= NEARLY_REPLACED * rows as f64
@@ -365,7 +398,7 @@ mod tests {
             changed: changed.iter().copied().collect(),
             unchanged: unchanged.iter().copied().collect(),
             distinct: vec![(0..MIN_DISTINCT as u64).collect(); 3],
-            changed_with_value: vec![0; 3],
+            values: vec![ValueCounts::default(); 3],
         }
     }
 
@@ -511,16 +544,15 @@ mod tests {
         explanations
     }
 
-    /// `changed_with_value` rows had the value of rule 2 and changed.
+    /// `with_a` rows had the value of rule 2.
     fn one_value_counts(
         changed: &[(RuleSet, u64)],
         unchanged: &[(RuleSet, u64)],
-        changed_with_value: u64,
+        with_a: u64,
     ) -> TestCounts {
-        TestCounts {
-            changed_with_value: vec![0, 0, changed_with_value],
-            ..counts(changed, unchanged)
-        }
+        let mut result = counts(changed, unchanged);
+        result.values[2].with_a = with_a;
+        result
     }
 
     #[test]
@@ -541,13 +573,13 @@ mod tests {
         }; 3];
         // One row kept the value, or one got a third value.
         for c in [
-            one_value_counts(&[(0b100, 90)], &[(0b100, 1), (0, 900)], 90),
+            one_value_counts(&[(0b100, 90)], &[(0b100, 1), (0, 900)], 91),
             one_value_counts(&[(0b100, 90), (0, 1)], &[(0, 900)], 91),
         ] {
             assert!(with_one_value(&c).is_empty());
             assert_eq!(partial_patterns(&c, &needs), [[2]]);
         }
-        let c = one_value_counts(&[(0b100, 89)], &[(0b100, 10), (0, 900)], 89);
+        let c = one_value_counts(&[(0b100, 89)], &[(0b100, 10), (0, 900)], 99);
         assert!(partial_patterns(&c, &needs).is_empty());
     }
 
@@ -556,6 +588,23 @@ mod tests {
         let c = one_value_counts(&[(0b100, 100), (0, 900)], &[], 100);
         assert!(with_one_value(&c).is_empty());
         let c = one_value_counts(&[(0b100, 100), (0, 450)], &[(0, 450)], 100);
+        assert_eq!(with_one_value(&c), [[2]]);
+    }
+
+    #[test]
+    fn a_replaced_value_means_nothing_if_values_were_mixed_at_random() {
+        // 25 of 25 rows went from A to B. B is so common that most of its 1,900 rows drew B again.
+        let mut c = one_value_counts(&[(0b100, 25), (0, 100)], &[(0, 1850)], 25);
+        c.values[2].with_b = 1900;
+        c.values[2].changed_from_b = 50;
+        assert!(with_one_value(&c).is_empty());
+        // The same without any other value: about as many rows went from B to A.
+        let mut c = one_value_counts(&[(0b100, 25), (0, 23)], &[(0, 1900)], 25);
+        c.values[2].with_b = 1923;
+        c.values[2].changed_from_b = 23;
+        c.values[2].from_b_to_a = 23;
+        assert!(with_one_value(&c).is_empty());
+        c.values[2].from_b_to_a = 0;
         assert_eq!(with_one_value(&c), [[2]]);
     }
 

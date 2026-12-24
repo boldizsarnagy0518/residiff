@@ -213,7 +213,9 @@ It is an **explanation** if all of these hold:
 - `h >= 20`.
 - Strength of `h` hits in `n` rows is at least 10, where `c` is the share of changed cells among all rows of the column
   whose old value is not A (0 if there is no such row). In a column where nearly everything changes, it means nothing that A
-  is gone.
+  is gone. *Made stricter before the freeze, see "Changes":* `c` is the larger one of this share and a second number. If at
+  least 20 rows have neither A nor B in the old file, that number is the share of changed cells among them. Otherwise it is the number
+  of rows that changed from B to A, divided by `n`, at most 1.
 - At least 20 of the `h` rows are not explained by another rule. The other rules go first. One exception: if `value_mapping`
   was chosen and all its pairs other than A → B fit fewer than 20 rows together, `value_replaced` takes its place.
 
@@ -363,3 +365,7 @@ rules outside the list. A numeric constant offset has no rule and should stay un
   `nfc` applied to `old` and the label `nfd` applied to `new` count as the same answer. If one file is
   composed and the other decomposed, both sentences describe the same data, so no program could tell
   which one was meant. `nfd`/`old` and `nfc`/`new` likewise.
+- 2026-12-24, before the freeze of version 0.2.0 and before any hidden data for it existed: `c` for `value_replaced` became
+  stricter. The development data of the rules' author had columns in which 90% of the cells hold the same value B and cells are
+  drawn again at random. There, all 20 to 40 rows with a rare A get B by chance, while most B stay B, so the first formula saw
+  few changes and called it systematic (2 of 100 columns). No limit was changed.

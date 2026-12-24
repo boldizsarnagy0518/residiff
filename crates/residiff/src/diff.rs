@@ -511,7 +511,7 @@ fn choose_rules(
             let rows_with_value = needs
                 .iter()
                 .enumerate()
-                .map(|(r, needs)| needs.one_value.then(|| counts.rows_with_value(r)))
+                .map(|(r, needs)| needs.one_value.then(|| counts.values[r].with_a))
                 .collect();
             Choice {
                 explanations,
@@ -539,6 +539,11 @@ impl Pass for RuleTests<'_> {
             let (a, b) = (&old[column], &new[column]);
             let counts = &mut self.counts[column];
             let mut set = 0;
+            for (values, rule) in counts.values.iter_mut().zip(rules) {
+                if let Some(pair) = rule.replaced_value() {
+                    values.add(pair, a, b);
+                }
+            }
             if a.same_as(b) {
                 for (i, rule) in rules.iter().enumerate() {
                     if rule.expects_change_in_row(column, old) {
@@ -549,9 +554,6 @@ impl Pass for RuleTests<'_> {
                 continue;
             }
             for (i, rule) in rules.iter().enumerate() {
-                if rule.replaced_value().is_some_and(|value| value.same_as(a)) {
-                    counts.changed_with_value[i] += 1;
-                }
                 if !rule.explains_in_row(column, old, new) {
                     continue;
                 }
