@@ -1,0 +1,87 @@
+## Counts: raw files, then residiff
+rows 86095 and 86582, 86095 and 86582
+changed 1120, 1120
+added 496, 496
+removed 9, 9
+changed cells 3003 in 17 columns, columns with another count: {}
+differences between the columns: {}
+
+## Result
+explained 148, ambiguous 0, unexplained 972
+
+## Changes per column
+type: 233 changes, 0 filled in, 0 removed; explained 0
+name: 198 changes, 0 filled in, 0 removed; explained 0
+latitude_deg: 560 changes, 0 filled in, 0 removed; explained 0
+  partial pattern: rounding: new values rounded to 6 decimals; fits 211, 14384 rows it applies to did not change
+longitude_deg: 557 changes, 0 filled in, 0 removed; explained 0
+  partial pattern: rounding: new values rounded to 6 decimals; fits 211, 14421 rows it applies to did not change
+elevation_ft: 104 changes, 37 filled in, 1 removed; explained 0
+continent: 30 changes, 0 filled in, 0 removed; explained 0
+iso_country: 1 changes, 0 filled in, 0 removed; explained 0
+iso_region: 103 changes, 0 filled in, 0 removed; explained 91
+  explanation: value_mapping: codes renamed one to one: ZA-NP → ZA-LP, AF-LOW → AF-LOG, IR-32 → IR-30 and 2 more; fits 91, 0 rows it applies to did not change
+municipality: 62 changes, 17 filled in, 2 removed; explained 0
+scheduled_service: 19 changes, 0 filled in, 0 removed; explained 0
+icao_code: 268 changes, 244 filled in, 22 removed; explained 216
+  explanation: copied_column: values copied from column gps_code; fits 216, 33810 rows it applies to did not change
+iata_code: 23 changes, 9 filled in, 14 removed; explained 0
+gps_code: 252 changes, 46 filled in, 186 removed; explained 0
+  partial pattern: swapped_columns: values exchanged with column keywords; fits 89, 57312 rows it applies to did not change
+local_code: 203 changes, 59 filled in, 115 removed; explained 0
+  partial pattern: swapped_columns: values exchanged with column keywords; fits 77, 51166 rows it applies to did not change
+home_link: 40 changes, 18 filled in, 0 removed; explained 0
+wikipedia_link: 23 changes, 16 filled in, 1 removed; explained 0
+keywords: 327 changes, 227 filled in, 11 removed; explained 0
+
+## Up to 50 random explained rows: key | changes
+1705 | icao_code: '' -> 'CYDC'
+266 | icao_code: '' -> 'SNAC'
+27252 | icao_code: '' -> 'EFHL'
+27283 | iso_region: 'ZA-NP' -> 'ZA-LP'
+27291 | icao_code: '' -> 'FAPZ'
+2773 | icao_code: '' -> 'FABM'
+2810 | iso_region: 'ZA-NP' -> 'ZA-LP'
+2822 | iso_region: 'ZA-NP' -> 'ZA-LP'
+2823 | iso_region: 'ZA-NP' -> 'ZA-LP'
+28836 | icao_code: '' -> 'LFEZ'
+28837 | icao_code: '' -> 'LFFB'
+28841 | icao_code: '' -> 'LFFG'
+28842 | icao_code: '' -> 'LFFH'
+29505 | icao_code: '' -> 'LSPD'
+29713 | icao_code: '' -> 'FABK'
+29800 | icao_code: '' -> 'SCCT'
+301188 | iso_region: 'AF-LOW' -> 'AF-LOG'
+30133 | icao_code: '' -> 'EGDI'
+30485 | iso_region: 'ZA-NP' -> 'ZA-LP'
+308773 | icao_code: '' -> 'SLHT'
+311 | icao_code: '' -> 'SNFZ'
+315269 | icao_code: '' -> 'HUKK'
+315274 | icao_code: '' -> 'HUMO'
+31687 | iso_region: 'CF-VR' -> 'CF-VK'
+323207 | iso_region: 'ZA-NP' -> 'ZA-LP'
+326496 | icao_code: '' -> 'FACG'
+341243 | iso_region: 'AF-LOW' -> 'AF-LOG'
+345901 | iso_region: 'ZA-NP' -> 'ZA-LP'
+345904 | iso_region: 'ZA-NP' -> 'ZA-LP'
+345914 | iso_region: 'ZA-NP' -> 'ZA-LP'
+345921 | iso_region: 'ZA-NP' -> 'ZA-LP'
+345924 | iso_region: 'ZA-NP' -> 'ZA-LP'
+349373 | icao_code: '' -> 'FAWV'
+351945 | icao_code: '' -> 'OOII'
+355038 | iso_region: 'ZA-NP' -> 'ZA-LP'
+39116 | icao_code: '' -> 'SCCU'
+39125 | icao_code: '' -> 'SCEB'
+41262 | iso_region: 'ZA-NP' -> 'ZA-LP'
+41263 | iso_region: 'ZA-NP' -> 'ZA-LP'
+41280 | iso_region: 'ZA-NP' -> 'ZA-LP'
+41604 | iso_region: 'ZA-NP' -> 'ZA-LP'
+41606 | iso_region: 'ZA-NP' -> 'ZA-LP'
+44712 | icao_code: '' -> 'EPZE'
+5170 | iso_region: 'IR-32' -> 'IR-30'
+525853 | icao_code: '' -> 'OOBB'
+595526 | iso_region: 'ZA-NP' -> 'ZA-LP'
+595528 | iso_region: 'ZA-NP' -> 'ZA-LP'
+595536 | iso_region: 'ZA-NP' -> 'ZA-LP'
+6013 | icao_code: '' -> 'SCDW'
+603929 | iso_region: 'ZA-NP' -> 'ZA-LP'

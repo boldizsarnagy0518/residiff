@@ -1,0 +1,46 @@
+## Counts: raw files, then residiff
+rows 137398 and 153858, 137398 and 153858
+changed 12538, 12538
+added 16460, 16460
+removed 0, 0
+changed cells 38502 in 31 columns, columns with another count: {}
+differences between the columns: {}
+
+## Result
+explained 0, ambiguous 0, unexplained 12538
+
+## Changes per column
+admin.last_modified.date: 12538 changes, 0 filled in, 0 removed; explained 0
+domains: 4355 changes, 3354 filled in, 715 removed; explained 0
+established: 421 changes, 197 filled in, 5 removed; explained 0
+external_ids.type.fundref.all: 73 changes, 9 filled in, 17 removed; explained 0
+external_ids.type.fundref.preferred: 21 changes, 11 filled in, 7 removed; explained 0
+external_ids.type.grid.all: 20 changes, 0 filled in, 3 removed; explained 0
+external_ids.type.grid.preferred: 3 changes, 0 filled in, 3 removed; explained 0
+external_ids.type.isni.all: 107 changes, 71 filled in, 15 removed; explained 0
+external_ids.type.isni.preferred: 89 changes, 80 filled in, 7 removed; explained 0
+external_ids.type.wikidata.all: 524 changes, 469 filled in, 11 removed; explained 0
+external_ids.type.wikidata.preferred: 500 changes, 490 filled in, 5 removed; explained 0
+links.type.website: 3841 changes, 31 filled in, 139 removed; explained 0
+links.type.wikipedia: 681 changes, 475 filled in, 28 removed; explained 0
+locations.geonames_id: 412 changes, 0 filled in, 0 removed; explained 0
+locations.geonames_details.continent_code: 10 changes, 0 filled in, 0 removed; explained 0
+locations.geonames_details.continent_name: 10 changes, 0 filled in, 0 removed; explained 0
+locations.geonames_details.country_code: 19 changes, 0 filled in, 0 removed; explained 0
+locations.geonames_details.country_name: 19 changes, 0 filled in, 0 removed; explained 0
+locations.geonames_details.country_subdivision_code: 309 changes, 6 filled in, 29 removed; explained 0
+locations.geonames_details.country_subdivision_name: 558 changes, 2 filled in, 15 removed; explained 0
+locations.geonames_details.lat: 965 changes, 0 filled in, 0 removed; explained 0
+locations.geonames_details.lng: 966 changes, 0 filled in, 0 removed; explained 0
+locations.geonames_details.name: 432 changes, 0 filled in, 0 removed; explained 0
+names.types.acronym: 654 changes, 282 filled in, 12 removed; explained 0
+names.types.alias: 1593 changes, 925 filled in, 25 removed; explained 0
+names.types.label: 1827 changes, 0 filled in, 0 removed; explained 0
+names.types.ror_display: 1132 changes, 0 filled in, 0 removed; explained 0
+ror_display_lang: 415 changes, 0 filled in, 0 removed; explained 0
+relationships: 4706 changes, 2170 filled in, 32 removed; explained 0
+status: 439 changes, 0 filled in, 0 removed; explained 368
+  explanation: value_mapping: codes renamed one to one: active → inactive, withdrawn → active, inactive → withdrawn; fits 368, 136959 rows it applies to did not change
+types: 863 changes, 0 filled in, 0 removed; explained 0
+
+## Up to 50 random explained rows: key | changes

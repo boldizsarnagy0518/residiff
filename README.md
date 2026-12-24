@@ -2,7 +2,7 @@
 
 residiff compares two CSV or Parquet tables by key. It is good at naming systematic changes: shifted times, rounded or rescaled numbers, renamed codes, broken encodings. The rows that **no rule explains** come first.
 
-**On real data it explains little.** In two public tables, most changes were individual edits: 60 of 1,444 changed rows got an explanation. It missed patterns that a person sees at once.
+**On real data it explains little.** In two new public tables, 56 of 14,436 changed rows got an explanation. It missed patterns that a person sees at once.
 
 Made-up example:
 
@@ -48,11 +48,18 @@ I wanted a serious Rust project in an area I work in. When two versions of a tab
 
 ## Does it work?
 
-- Generated data, hidden test: 13 rules, each with at least 99% precision and 94% recall.
-- Real [airports](https://github.com/davidmegginson/ourairports-data): 60 of 1,120 changed rows explained, 1 of 50 checked was misleading.
-- Real [railway stations](https://github.com/trainline-eu/stations): 0 of 324. A time zone renamed in 210 rows was missed.
+Changed rows explained in real tables:
 
-DuckDB finds the same differences about twice as fast. The value here is the explanation and low memory use, not speed. See [RESULTS.md](RESULTS.md).
+- [Genes](https://www.genenames.org/download/archive/): 56 of 1,898
+- [Research organisations](https://doi.org/10.5281/zenodo.6347574): 0 of 12,538
+- [Airports](https://github.com/davidmegginson/ourairports-data): 148 of 1,120 (v0.1.0: 60)
+- [Railway stations](https://github.com/trainline-eu/stations): 210 of 324 (v0.1.0: 0)
+
+The last two inspired the new rules, so their gain proves nothing.
+
+Hidden tests on generated data: 15 rules, each at least 99% precision and 94% recall. One limit failed: residiff can make up "renamed codes" around a single real change.
+
+DuckDB finds the same differences twice as fast. The value here is the explanation, not speed. See [RESULTS.md](RESULTS.md).
 
 ## Use
 
@@ -64,18 +71,13 @@ Exit codes: 0 equal, 1 different, 2 error. Options: `--json`, `--delimiter ";"`.
 
 ## Limitations
 
-- **Decimal commas:** `2,50` is read as text, so number rules fail.
+- `2,50` is a number; `1,234` alone is unclear and stays text.
 - CSV dates must be ISO.
-- A rule must fit 80% of a column's changes. From 30%, it is a partial pattern.
+- Most rules must fit 80% of a column's changes. From 30%, it is a partial pattern.
 
 ## Similar projects, checked 2026-12-23
 
-- [alekseidonskikh/whydiff](https://github.com/alekseidonskikh/whydiff): many of the same causes, for PostgreSQL, DuckDB
-- [alangan17/whydiff](https://github.com/alangan17/whydiff): keys, duplicates
-- [theammarngp-makes/whydiff](https://github.com/theammarngp-makes/whydiff): SQL metrics
-- [koala-diff](https://github.com/godalida/koala-diff): HTML reports
-- [datadiffer](https://github.com/gauthierpiarrette/datadiffer): where changes concentrate
-- [reladiff](https://github.com/erezsh/reladiff): across databases
+[alekseidonskikh/whydiff](https://github.com/alekseidonskikh/whydiff) names many of the same causes. Others: [alangan17/whydiff](https://github.com/alangan17/whydiff), [theammarngp-makes/whydiff](https://github.com/theammarngp-makes/whydiff), [koala-diff](https://github.com/godalida/koala-diff), [datadiffer](https://github.com/gauthierpiarrette/datadiffer), [reladiff](https://github.com/erezsh/reladiff).
 
 ## Licence
 

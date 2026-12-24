@@ -1,6 +1,6 @@
 # Review guide
 
-For reviewing the code for the first time. About 6,100 lines of Rust, of which about a fifth are tests.
+For reviewing the code for the first time. About 7,100 lines of Rust, of which about a fifth are tests.
 
 ## Eight files, in this order
 
@@ -25,12 +25,14 @@ Reading each file once and writing it into up to 128 parts keeps memory small, w
 **2. Suggest rules from a sample, test them on every row.**
 2,000 changes per column are enough to suggest "+1 hour". The counts in the report come from all rows, never from the sample.
 *Alternatives:* judging by the sample alone (faster, but the counterexamples you need are the rare rows it misses); trying a fixed list of parameters (misses a factor such as 1.0837).
-*Price:* a cause behind fewer than about 5% of a column's changes is not suggested.
+*Price:* a cause behind fewer than about 5% of a column's changes is not suggested. For one value replaced everywhere, only the five most frequent pairs are tested.
 
 **3. Compare all rules with one number instead of taking the first that fits.**
 `choose.rs` asks how surprising the files would be if a rule were true. Unexplained changes and rows that should have changed but did not both add surprise. Rules within 3 points of the best are shown together.
 *Alternatives:* a fixed order of checks, where the first above 95% wins. That is easier to explain, but it hides that a second rule fits just as well.
 *Price:* the constants (7, 10 and 3) are judgement, tuned on development data. The hidden test shows that they work there, not that they are right for your data. On real airport data, the 80% limit hid a rounding pattern in 38% of the changes. Such rules are now shown as partial patterns: `partial_patterns` in `choose.rs`, with a limit that failed its test twice before it passed. See `RESULTS.md`.
+One rule stands outside: a value replaced everywhere shows only one kind of change, so `add_replaced_values` asks instead whether not a single row kept the old value.
+And one weakness is known: the rule for renamed codes can make up a list of pairs around one real change. It failed a limit of the test for version 0.2.0.
 
 **4. Numbers are exact decimals, not floating point.**
 1.50 equals 1.5, but 0.1 and 0.10000000149 differ. Otherwise the 32-bit rule and the rounding rule would have nothing to see.

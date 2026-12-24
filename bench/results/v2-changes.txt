@@ -1,0 +1,19 @@
+Differences between version 0.1.0 and 0.2.0, printed by bench/compare_versions.py
+## 1,528 generated file pairs: the hidden rounds of version 0.1.0 and the test of partial patterns
+hidden1: 165 of 165 pairs the same; changed columns by case: {}
+hidden1r2: 166 of 166 pairs the same; changed columns by case: {}
+hidden1r3: 165 of 165 pairs the same; changed columns by case: {}
+hidden2: 214 of 214 pairs the same; changed columns by case: {}
+hidden2r2: 218 of 218 pairs the same; changed columns by case: {}
+partial1: 164 of 164 pairs the same; changed columns by case: {}
+hidden2r3: 217 of 217 pairs the same; changed columns by case: {}
+partial2: 219 of 219 pairs the same; changed columns by case: {}
+## Real tables
+airports_old.csv, airports_new.csv: 1 columns differ
+  icao_code: explanations: nothing -> copied_column {"from": "gps_code"} (80.6%)
+stations_old.csv, stations_new.csv: 1 columns differ
+  time_zone: explanations: nothing -> value_replaced {"new": "Europe/Kyiv", "old": "Europe/Kiev"} (100.0%)
+genes_old.tsv, genes_new.tsv: 2 columns differ
+  gene_group: explanations: nothing -> value_replaced {"new": "Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases", "old": "Ring finger proteins|Tripartite motif family"} (3.4%)
+  gene_group_id: explanations: nothing -> value_replaced {"new": "58|59|4163", "old": "58|59"} (3.6%)
+ror_old.csv, ror_new.csv: 0 columns differ

@@ -1,0 +1,88 @@
+## Counts: raw files, then residiff
+rows 45019 and 45233, 45019 and 45233
+changed 1898, 1898
+added 215, 215
+removed 1, 1
+changed cells 3993 in 22 columns, columns with another count: {}
+differences between the columns: {"only_in_old": ["location_sortable"]}
+
+## Result
+explained 56, ambiguous 0, unexplained 1842
+
+## Changes per column
+symbol: 17 changes, 0 filled in, 0 removed; explained 0
+name: 48 changes, 0 filled in, 0 removed; explained 0
+locus_group: 2 changes, 0 filled in, 0 removed; explained 0
+locus_type: 2 changes, 0 filled in, 0 removed; explained 0
+alias_symbol: 62 changes, 21 filled in, 1 removed; explained 0
+alias_name: 39 changes, 29 filled in, 0 removed; explained 0
+prev_symbol: 18 changes, 16 filled in, 0 removed; explained 0
+prev_name: 50 changes, 19 filled in, 0 removed; explained 0
+gene_group: 1632 changes, 457 filled in, 4 removed; explained 56
+  explanation: value_replaced: one value replaced: Ring finger proteins|Tripartite motif family → Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases; fits 56, 0 rows it applies to did not change
+gene_group_id: 1573 changes, 457 filled in, 4 removed; explained 56
+  explanation: value_replaced: one value replaced: 58|59 → 58|59|4163; fits 56, 0 rows it applies to did not change
+date_symbol_changed: 17 changes, 15 filled in, 0 removed; explained 0
+date_name_changed: 49 changes, 16 filled in, 0 removed; explained 0
+date_modified: 253 changes, 1 filled in, 0 removed; explained 0
+entrez_id: 17 changes, 0 filled in, 12 removed; explained 0
+ensembl_gene_id: 2 changes, 2 filled in, 0 removed; explained 0
+refseq_accession: 15 changes, 11 filled in, 0 removed; explained 0
+ccds_id: 2 changes, 0 filled in, 0 removed; explained 0
+pubmed_id: 102 changes, 23 filled in, 0 removed; explained 0
+mgd_id: 9 changes, 8 filled in, 0 removed; explained 0
+rgd_id: 40 changes, 32 filled in, 7 removed; explained 0
+enzyme_id: 24 changes, 20 filled in, 0 removed; explained 0
+gencc: 20 changes, 15 filled in, 5 removed; explained 0
+
+## Up to 50 random explained rows: key | changes
+HGNC:10059 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:10063 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:10065 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:10072 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:11312 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:12962 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:13430 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:13431 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:14663 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:15579 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:15974 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:16007 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:16008 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:16276 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:16277 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:16278 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:16284 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:16285 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:16289 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:16380 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:17857 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:18162 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:18736 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:19013 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:19017 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:19018 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:19019 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:19020 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:19021 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:19023 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:19024 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:19028 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:21161 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:21162 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:24150 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:24339 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:25574 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:30834 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:32669 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:32671 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:32686 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:34228 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:37146 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:37147 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:37148 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:38877 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:42955 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:9113 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:9975 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'
+HGNC:9976 | gene_group: 'Ring finger proteins|Tripartite motif family' -> 'Ring finger proteins|Tripartite motif family|RING finger E3 ubiquitin protein ligases'; gene_group_id: '58|59' -> '58|59|4163'

@@ -1,8 +1,9 @@
 """Lists every result that differs between version 0.1.0 and a newer program.
 
     python compare_versions.py DIR... --before PATH --residiff PATH
+    python compare_versions.py --table OLD NEW KEY --before PATH --residiff PATH
 
-DIR holds table pairs written by a generator. bench/SPEC.md allows a difference only in columns where a new
+DIR holds table pairs written by a generator. --table compares one pair of real files. bench/SPEC.md allows a difference only in columns where a new
 rule explains something or is shown as a partial pattern, or where decimal commas were read. Everything
 else is counted as "not allowed", and then the script ends with exit code 1.
 """
@@ -18,14 +19,16 @@ from pathlib import Path
 NEW_RULES = {"value_replaced", "copied_column"}
 
 
-def run(program: Path, folder: Path) -> dict:
-    old, new = next(folder.glob("old.*")).name, next(folder.glob("new.*")).name
+def files_in(folder: Path) -> tuple[Path, Path, str]:
+    return next(folder.glob("old.*")), next(folder.glob("new.*")), "id"
+
+
+def run(program: Path, old: Path, new: Path, key: str) -> dict:
     result = subprocess.run(
-        [program, old, new, "--key", "id", "--json"],
-        capture_output=True, encoding="utf-8", check=False, cwd=folder,
+        [program, old, new, "--key", key, "--json"], capture_output=True, encoding="utf-8", check=False
     )
     if result.returncode not in (0, 1):
-        raise RuntimeError(f"{folder}: exit code {result.returncode}: {result.stderr}")
+        raise RuntimeError(f"{old}: exit code {result.returncode}: {result.stderr}")
     return json.loads(result.stdout) | {"exit_code": result.returncode}
 
 
@@ -44,9 +47,9 @@ def is_new(column: dict) -> bool:
     return any(reading["rule"] in NEW_RULES for item in found for reading in item["readings"])
 
 
-def compare(folder: Path, before: Path, after: Path) -> tuple[list[tuple[str, str]], list[str]]:
+def compare(files: tuple[Path, Path, str], before: Path, after: Path) -> tuple[list[tuple[str, str]], list[str]]:
     """Returns the allowed differences as (column, text), and the ones that are not allowed."""
-    old, new = run(before, folder), run(after, folder)
+    old, new = run(before, *files), run(after, *files)
     commas = {c["column"] for c in new["schema"].pop("decimal_commas")}
     old_columns = {c["name"]: c for c in old.pop("columns")}
     new_columns = {c["name"]: c for c in new.pop("columns")}
@@ -81,20 +84,28 @@ def compare(folder: Path, before: Path, after: Path) -> tuple[list[tuple[str, st
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folders", type=Path, nargs="+")
+    parser.add_argument("folders", type=Path, nargs="*")
+    parser.add_argument("--table", nargs=3, metavar=("OLD", "NEW", "KEY"))
     parser.add_argument("--before", type=Path, required=True)
     parser.add_argument("--residiff", type=Path, required=True)
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
     any_forbidden = False
+    if args.table:
+        old, new, key = args.table
+        files = (Path(old), Path(new), key)
+        allowed, forbidden = compare(files, args.before.resolve(), args.residiff.resolve())
+        print(f"{files[0].name}, {files[1].name}: {len(allowed)} columns differ")
+        print("\n".join([f"  {text}" for _, text in allowed] + [f"  NOT ALLOWED {text}" for text in forbidden]))
+        any_forbidden = bool(forbidden)
     for folder in args.folders:
         labels = json.loads((folder / "labels.json").read_text(encoding="utf-8"))
         cases = {(label["pair"], label["column"]): label for label in labels}
         pairs = sorted({label["pair"] for label in labels})
         with ThreadPoolExecutor(max_workers=6) as pool:
             jobs = pool.map(
-                lambda pair: compare(folder / pair, args.before.resolve(), args.residiff.resolve()), pairs
+                lambda pair: compare(files_in(folder / pair), args.before.resolve(), args.residiff.resolve()), pairs
             )
             results = dict(zip(pairs, jobs))
         same = sum(not allowed and not forbidden for allowed, forbidden in results.values())

@@ -1,6 +1,95 @@
 # Results
 
-Raw results are in `bench/results/`.
+Raw results are in `bench/results/`. Version 0.2.0 comes first. The results of version 0.1.0 follow unchanged in sections 1 to 6.
+
+## Version 0.2.0
+
+Measured on 2026-12-24. New: a rule for one value that was replaced everywhere, a rule for values copied from another column, and decimal commas in CSV files.
+[bench/SPEC.md](bench/SPEC.md) fixed the rules, limits, tables and versions before any code. One condition became stricter later, see below.
+
+| changed rows explained | version 0.1.0 | version 0.2.0 | |
+|---|---|---|---|
+| **genes** (new) | 0 of 1,898 | **56 of 1,898, 3.0%** | chosen before the run |
+| **research organisations** (new) | 0 of 12,538 | **0 of 12,538** | chosen before the run |
+| airports (known) | 60 of 1,120 | 148 of 1,120 | proves nothing |
+| railway stations (known) | 0 of 324 | 210 of 324 | proves nothing |
+
+The new rules were designed after seeing what version 0.1.0 missed in the airports and stations. So the better numbers there only show that the rules do what they were built for.
+On tables that nobody had looked at, residiff still explains almost nothing.
+
+### New table: genes
+
+[HGNC complete set](https://www.genenames.org/download/archive/), CC0. Old: 2026-07-07, 45,019 rows. New: 2026-10-06, 45,233 rows. Key: `hgnc_id`. No row is ambiguous, 1,842 remain unexplained.
+
+All 56 rows come from one replaced value: `Ring finger proteins|Tripartite motif family` got a third group, `RING finger E3 ubiquitin protein ligases`, and the column with the group numbers changed in the same way.
+50 random rows were checked against the raw values, and all 50 are right: every gene with the old value has the new one, and only these two columns changed.
+
+But the explanation is narrow. The same group was added to 268 genes, and 1,493 of the 1,632 changes in this column only add groups to a list. residiff compares whole cells, so it sees one replaced value where a person sees "a new group was introduced".
+
+### New table: research organisations
+
+[ROR data dump](https://doi.org/10.5281/zenodo.6347574), CC0, the CSV file in it. Old: v2.12, 2026-08-25, 137,398 rows. New: v2.17, 2026-12-14, 153,858 rows. Key: `id`. There are no explained rows to check.
+
+- Every changed row also has a new "last modified" date, with 148 different pairs of dates. No rule fits that, so no row can be explained completely. 11,244 of the 12,538 rows have other changes too.
+- **One explanation of a column is misleading.** For `status`, residiff says "codes renamed one to one: active → inactive, withdrawn → active, inactive → withdrawn", for 368 of 439 changes. In fact 355 organisations became inactive, and the other two pairs are 13 single cases. The report does say that 136,959 rows it applies to did not change. Version 0.1.0 gives the same explanation.
+- Not found, because there is no rule: 521 of 863 changes in `types` only put the same words in another order, and 971 of 3,841 changed websites only went from `http` to `https`.
+
+`bench/check_table.py` found the same counts as residiff in the raw files of both tables, also for each of the 22 and 31 changed columns.
+
+### Known tables
+
+- **Airports:** 216 missing or changed `icao_code` values are copies of `gps_code`. That is 80.6% of the changes in this column, just above the limit of 80%. The report also says that 33,810 rows to which the rule applies did not change.
+- **Stations:** all 210 rows with `Europe/Kiev` now have `Europe/Kyiv`, and none kept the old name.
+
+### Generated data
+
+A new generator was written for this version in a separate session, from the spec alone. The rules were frozen in commit `ef89435` before the data existed, and the seed is `0xef894352`.
+
+| | result | limit | |
+|---|---|---|---|
+| value replaced: precision | 247 of 247, 100% (98.5–100) | 95% | pass |
+| value replaced: recall | 247 of 250, 98.8% (96.5–99.6) | 90% | pass |
+| copied column: precision | 240 of 240, 100% (98.4–100) | 95% | pass |
+| copied column: recall | 240 of 250, 96.0% (92.8–97.8) | 90% | pass |
+| decimal commas: precision | 200 of 200, 100% (98.1–100) | 95% | pass |
+| decimal commas: recall | 200 of 200, 100% (98.1–100) | 90% | pass |
+| unclear commas reported as unclear | 75 of 75, 100% (95.1–100) | 90% | pass |
+| random columns with an explanation | 0 of 2,000, 0.0% (0.0–0.2) | 1% | pass |
+| random columns with a partial pattern | 12 of 2,000, 0.6% (0.3–1.0) | 1% | pass |
+| columns with few values that agree by chance, explained | 0 of 100 | 1 of 100 | pass |
+| columns in which a few rows kept the old value, explained | **7 of 100** | 1 of 100 | **fail** |
+
+The 3 missed columns were reported as renamed codes instead. In the 10 ambiguous ones a second column fits every row as well, and residiff showed both.
+
+**The failed limit.** All 7 explanations come from the older rule for renamed codes, none from the new rules. Version 0.1.0 gives the same 7.
+If one value is replaced nearly everywhere and other codes change at random, that rule makes up a list of pairs around the real one. The old hidden test had no such columns, so its 99.6% precision for this rule is too good. The same weakness shows in the research organisations above.
+
+Nothing was changed after this round. The new rules had no bug to fix, and the old rule was not to be touched in this version, because existing results may change only where a new rule explains something. The weakness is still there.
+
+### What weakens this test
+
+- The condition that became stricter: the author's own development data showed that a rare value can turn into a very common one by chance. The estimate of chance for replaced values was changed for that, before the freeze and before the hidden data existed. No limit was changed. It is listed at the end of the spec.
+- Generator and rules come from separate sessions but have a common origin, as before.
+- The author of the generator found nine places in the spec unclear and wrote down how they were read, in `bench/hidden_v2/NOTES.txt`.
+- One round, 2,000 rows per table, no two causes in one cell.
+
+### Everything else is the same
+
+On all 1,528 generated file pairs of version 0.1.0, both versions give the same JSON apart from the new list of decimal commas. On the four real tables, four columns differ, each because of a new rule: `icao_code`, `time_zone`, `gene_group` and `gene_group_id`. `bench/results/v2-changes.txt` has the full list.
+
+Speed did not change measurably: 1,000,000 rows took 3.3 s instead of 3.1 s as CSV and 3.2 s instead of 3.4 s as Parquet (medians of three runs, with other programs open).
+
+### Repeating it
+
+```
+python bench/hidden_v2/generate.py --seed 0xef894352 --out DIR
+python bench/score.py DIR --residiff target/release/residiff
+python bench/check_table.py OLD NEW --key hgnc_id --residiff target/release/residiff
+```
+
+# Version 0.1.0
+
+Sections 1 to 6 describe version 0.1.0 as it was measured.
 
 | | generated data, hidden test | real data: airports | real data: railway stations |
 |---|---|---|---|
@@ -216,11 +305,11 @@ Measured on 2026-12-23 with commit `69b74b3`. Five runs per tool, taking turns. 
 **Larger files.** With 5,000,000 rows and `--memory 256`, residiff needed 22 s and 200 MB for 1,278 MB of CSV, and 14 s and 190 MB for 704 MB of Parquet (one run each).
 Five times the rows took 200 MB instead of 170 MB. A file larger than the 16 GB of this machine was not tried.
 
-## Future work
+## Not built
 
-Seen in the real data, and not built:
+Seen in the real data:
 
-- One code renamed in every row, such as `Europe/Kiev → Europe/Kyiv`.
-- A value copied from another column, such as `icao_code` from `gps_code`.
+- A list of renamed codes that is made up around one real change, see the failed limit of version 0.2.0. This is the most important one.
+- Lists in one cell: a word added, or the same words in another order.
 - Values cleared or filled in together with a change in another column, such as the codes of closed airports.
 - Telling a renamed code from a row that moved to another, existing code.
