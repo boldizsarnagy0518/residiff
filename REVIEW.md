@@ -1,6 +1,6 @@
 # Review guide
 
-For reviewing the code for the first time. About 5,700 lines of Rust, of which about a fifth are tests.
+For reviewing the code for the first time. About 5,800 lines of Rust, of which about a fifth are tests.
 
 ## Eight files, in this order
 
@@ -30,7 +30,7 @@ Reading each file once and writing it into up to 128 parts keeps memory small, w
 **3. Compare all rules with one number instead of taking the first that fits.**
 `choose.rs` asks how surprising the files would be if a rule were true. Unexplained changes and rows that should have changed but did not both add surprise. Rules within 3 points of the best are shown together.
 *Alternatives:* a fixed order of checks, where the first above 95% wins. That is easier to explain, but it hides that a second rule fits just as well.
-*Price:* the constants (7, 10 and 3) are judgement, tuned on development data. The hidden test shows that they work there, not that they are right for your data.
+*Price:* the constants (7, 10 and 3) are judgement, tuned on development data. The hidden test shows that they work there, not that they are right for your data. On real airport data, the 80% limit hid a rounding pattern in 38% of the changes, see `RESULTS.md`.
 
 **4. Numbers are exact decimals, not floating point.**
 1.50 equals 1.5, but 0.1 and 0.10000000149 differ. Otherwise the 32-bit rule and the rounding rule would have nothing to see.
@@ -42,15 +42,12 @@ If all rows lie in one season, both are shown. The first version also did this f
 *Alternatives:* always prefer the constant shift (simple, and wrong for UTC conversions seen only in summer); let the user name a time zone (exact, but the point is not to know it yet).
 *Price:* seven regions are built in. Another region's clock changes are matched only as far as they agree with one of these.
 
-## Three small changes for you
+## Two small changes for you
 
-Each is small enough for one sitting, and each touches a different part. Write the test first.
+Both are small enough for one sitting, and each touches a different part. Write the test first.
 
 **1. Show the unexplained share.** The report says `42 remain unexplained`. Make it `42 remain unexplained (0.6%)`.
 Look at `report.rs`, where the line is written, and at the function there that already formats shares. Decide what to print for 1 row in a million, and for no changed rows.
 
 **2. One more word for a missing value.** Many European tables write `n.a.` with dots. Teach `is_missing_word` in `value.rs` to accept it.
 A number column with a few `n.a.` cells should then stay a number column. `words_for_missing_values_do_not_turn_numbers_into_text` in `tests/files.rs` shows how to test that.
-
-**3. CSV files with semicolons.** Hungarian and German Excel write them, and residiff cannot read them yet. Add `--delimiter ";"`.
-The path is `main.rs` → `Options` in `diff.rs` → `Table::open` and `Format` in `input.rs`. Decide what should happen if the option is given for a Parquet file. Guessing the delimiter is the tempting alternative; think about a file where the guess is wrong.

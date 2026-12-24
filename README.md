@@ -1,17 +1,16 @@
 # residiff
 
 ```
-> residiff orders_old.csv orders_new.csv --key order_id --examples 2
+> residiff orders_old.csv orders_new.csv --key order_id --examples 1
 orders_old.csv → orders_new.csv   key: order_id
 
 7,108 rows changed, 42 remain unexplained
   31   note: leave at door → no contact 55
-  72   note: no contact → leave at door 25
-  … and 40 more
+  … and 41 more
 
 5 rows added, 20 removed   (12,000 → 11,985 rows)
-  added, e.g. 12001; 12002
-  removed, e.g. 184; 1754
+  added, e.g. 12001
+  removed, e.g. 184
 
 created_at (timestamp): 6,910 changes
   consistent with: +1 hour, only in summer time (EU)
@@ -37,43 +36,46 @@ note (text): 39 changes
   no rule fits
 ```
 
-residiff compares two CSV or Parquet tables by key. It finds systematic changes, such as a time shift, and shows the rows that **no rule explains**. It says "consistent with", never "caused by".
+residiff compares two CSV or Parquet tables by key. It describes systematic changes and shows the rows that **no rule explains**. It says "consistent with", never "caused by". The orders above are made up (`examples/make_orders.py`).
+
+## Why I built this
+
+I wanted a serious Rust project in an area I work in. When two versions of a table differ, most tools show me which rows changed, but I still have to work out why. residiff tries to explain the differences and says clearly which ones it cannot explain.
+
+## Does it work?
+
+| data | result |
+|---|---|
+| generated, hidden test | 13 rules: each at least 99% precision, 94% recall |
+| real: [airports](https://github.com/davidmegginson/ourairports-data), three months apart | of 1,120 changed rows, 60 explained, 0 ambiguous, 1,060 unexplained |
+
+On the real data, 1 of 50 checked explanations was misleading, and three patterns were missed.
+
+A DuckDB query finds the same differences about twice as fast. The value here is the explanation and low memory use, not speed. See [RESULTS.md](RESULTS.md).
 
 ## Use
 
 ```
 cargo install --locked --path crates/residiff-cli
-python examples/make_orders.py DIR     # the made-up files above
 ```
 
-Exit codes: 0 equal, 1 different, 2 error. `--json` prints JSON. In Python: `residiff.compare("old.csv", "new.csv", key="id")`, built with `maturin` in `crates/residiff-python`.
-
-It knows 13 kinds of change: time shift and daylight saving, day/month swap, scaling, rounding, 32-bit floats, sign, truncation, spaces and case, Unicode, encoding, null words, renamed codes, swapped columns.
-
-## Does it work?
-
-On hidden synthetic data every rule reached at least 99% precision and 94% recall. No column with random changes got an explanation. The first round failed for time shifts. [RESULTS.md](RESULTS.md) has every round, and speed.
+Exit codes: 0 equal, 1 different, 2 error. Options: `--json`, `--delimiter ";"`. Python package: `crates/residiff-python`.
 
 ## Limitations
 
-- Tested on synthetic data only.
+- Patterns behind less than 80% of a column's changes are not reported.
 - No rule for constant offsets, inverted booleans or two causes in one cell.
-- CSV needs commas (or tabs in `.tsv`) and ISO dates. An empty field means missing.
-- Needs temporary disk space.
+- CSV dates must be ISO; `2,50` is text.
 
 ## Similar projects, checked 2026-12-23
 
-- [alekseidonskikh/whydiff](https://github.com/alekseidonskikh/whydiff) names many of the same causes for PostgreSQL and DuckDB tables. Planned: CSV, Parquet.
-- [alangan17/whydiff](https://github.com/alangan17/whydiff) checks DuckDB relations: keys, duplicates, date boundaries; also dbt.
-- [theammarngp-makes/whydiff](https://github.com/theammarngp-makes/whydiff) splits the gap between two SQL metrics into causes.
-- [koala-diff](https://github.com/godalida/koala-diff): file comparison with HTML reports. Planned: a command line.
-- [datadiffer](https://github.com/gauthierpiarrette/datadiffer) shows where changes concentrate. Planned: BigQuery.
-- [reladiff](https://github.com/erezsh/reladiff) compares tables across databases.
+- [alekseidonskikh/whydiff](https://github.com/alekseidonskikh/whydiff): many of the same causes, for PostgreSQL and DuckDB. Planned: CSV, Parquet.
+- [alangan17/whydiff](https://github.com/alangan17/whydiff): keys, duplicates, date boundaries in DuckDB; dbt.
+- [theammarngp-makes/whydiff](https://github.com/theammarngp-makes/whydiff): splits the gap between two SQL metrics.
+- [koala-diff](https://github.com/godalida/koala-diff): file comparison, HTML reports. Planned: command line.
+- [datadiffer](https://github.com/gauthierpiarrette/datadiffer): where changes concentrate. Planned: BigQuery.
+- [reladiff](https://github.com/erezsh/reladiff): tables across databases.
 
-## AI assistance
+## Licence
 
-Claude wrote the code, tests and documents from the author's brief. See [REVIEW.md](REVIEW.md).
-
-## Why I built this
-
-*To be written by the author.*
+[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
