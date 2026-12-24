@@ -1,6 +1,7 @@
 # Results
 
 Raw results are in `bench/results/`. Version 0.2.0 comes first. The results of version 0.1.0 follow unchanged in sections 1 to 6.
+An experiment with real code changes, done after version 0.2.0, comes between them. Its result is a no.
 
 ## Version 0.2.0
 
@@ -87,6 +88,27 @@ python bench/hidden_v2/generate.py --seed 0xef894352 --out DIR
 python bench/score.py DIR --residiff target/release/residiff
 python bench/check_table.py OLD NEW --key hgnc_id --residiff target/release/residiff
 ```
+
+# Real code changes
+
+Measured on 2026-12-24 and 2026-12-25 with version 0.2.0 as published. residiff is meant for differences that come from a change of the code. So 12 real commits from public data pipelines ran before and after the change, on the same input.
+One reader (a separate Claude session) got only the report of residiff, another only 50 random changed rows. Both wrote down what probably changed in the code. A judge who did not know which answer came from whom compared them with the true cause.
+The cases, causes and the decision rule were [committed before any run](bench/causes/PROTOCOL.txt).
+
+| condition for going on, both needed | needed | measured | |
+|---|---|---|---|
+| residiff helps | 6 of 12 | 11 of 12 | met |
+| residiff helps where the 50 rows do not | 3 | **0** | **failed** |
+
+**So residiff is not developed further.** With its report the cause was found almost always, but 50 changed rows were enough for that in all 12 cases.
+
+- In 8 of 12 cases residiff explained no row at all. The reader found most causes from the examples, not from the rules.
+- Where the rules explained every row (three cases), the 50 rows showed the same.
+- Once the report was misleading: it leaves out unchanged columns, and there the cause could only be seen in one of them.
+- The reports are 32 times shorter than the 50 rows. That was not part of the rule.
+- 12 cases are not a sample, and Claude played all roles in this test: both readers and the judge.
+
+All cases, answers and deviations from the plan: [bench/causes/RESULT.txt](bench/causes/RESULT.txt).
 
 # Version 0.1.0
 

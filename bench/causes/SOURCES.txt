@@ -1,0 +1,34 @@
+SOURCES OF THE TABLE VALUES QUOTED IN ANSWERS.txt AND REPORTS.txt
+
+Checked on 2026-12-25. The inputs themselves are not in this repository.
+
+
+KEPT. The values come from the old and the new version of the code, so they are changed data.
+
+  Case 3 (row numbers only) and case 5
+      Invented patients of Synthea, in github.com/OHDSI/dbt-synthea, Apache-2.0.
+  Cases 8 and 9
+      Our World in Data, github.com/owid/covid-19-data, CC BY 4.0. Based on the COVID-19 data of
+      the Center for Systems Science and Engineering at Johns Hopkins University, CC BY 4.0,
+      github.com/CSSEGISandData/COVID-19.
+  Case 10
+      Global Power Plant Database, World Resources Institute, CC BY 4.0,
+      github.com/wri/global-power-plant-database. Based on data of the Central Electricity
+      Authority of India.
+  Case 11
+      Our World in Data, CC BY 4.0, as above. Based on data of the European Centre for Disease
+      Prevention and Control, which allows reproduction if the source is named.
+
+  CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+
+REMOVED, because the right to publish them is not clear
+
+  Cases 1, 4 and 12
+      The project is CC0-1.0, but its data was collected from the website Transfermarkt.
+  Cases 2 and 7 (reserve R1)
+      The project is MIT, but its games come from Sports Reference websites and DraftKings.
+  Case 3, codes of the conditions
+      The records are invented, but the codes are SNOMED CT, which has its own licence.
+  Case 6
+      Open Power System Data names no licence for this package, only its many sources.

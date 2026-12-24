@@ -1,0 +1,468 @@
+THE REPORTS OF RESIDIFF 0.2.0 THAT READER 1 GOT
+
+Unchanged, but the example rows of cases 1, 2, 3, 4, 6, 7 and 12 are replaced by
+"[row data removed]": it is not clear that their sources allow publishing them.
+SOURCES.txt says where the remaining values come from.
+
+==========================================================================================
+CASE 1
+
+old.parquet → new.parquet   key: game_id
+
+16,638 rows changed, 16,638 remain unexplained
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  … and 16,633 more
+
+0 rows added, 0 removed   (77,872 → 77,872 rows)
+
+home_club_name (text): 13,704 changes
+  no rule fits
+
+away_club_name (text): 12,213 changes
+  no rule fits
+
+==========================================================================================
+CASE 2
+
+old.parquet → new.parquet   key: game_id
+
+907 rows changed, 907 remain unexplained
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  … and 902 more
+
+0 rows added, 0 removed   (907 → 907 rows)
+
+visiting_team_elo_rating (float): 892 changes
+  no rule fits
+
+home_team_elo_rating (float): 892 changes
+  no rule fits
+
+elo_change (float): 907 changes
+  no rule fits
+
+==========================================================================================
+CASE 3
+
+old.parquet → new.parquet   key: person_id, condition_start_date, condition_source_value
+
+54 rows changed, 54 remain unexplained
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  … and 49 more
+
+0 rows added, 0 removed   (59 → 70 rows)
+Repeated keys: 0 in old, 5 in new; 5 differ. Their rows are not matched.
+  e.g. [row data removed]
+
+condition_occurrence_id (integer): 44 changes
+  no rule fits
+
+provider_id (integer): 54 changes
+  no rule fits
+
+visit_occurrence_id (integer): 54 changes
+  no rule fits
+
+visit_detail_id (integer): 54 changes
+  no rule fits
+
+==========================================================================================
+CASE 4
+
+old.parquet → new.parquet   key: player_id, date
+
+80,977 rows changed, 80,977 remain unexplained
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  … and 80,972 more
+
+0 rows added, 0 removed   (454,062 → 454,062 rows)
+
+current_club_id (text): 80,977 changes
+  no rule fits
+
+player_club_domestic_competition_id (text): 54,848 changes
+  no rule fits
+
+Columns only in new: current_club_name
+
+Type of current_club_id: text → integer
+
+==========================================================================================
+CASE 5
+
+old.parquet → new.parquet   key: payer_plan_period_id
+
+1,051 rows changed, none remain unexplained
+
+0 rows added, 0 removed   (1,051 → 1,051 rows)
+
+payer_concept_id (integer): 1,051 changes
+  consistent with: missing values written as `0` in the old file
+    fits 1,051 of 1,051 changes (100%)
+    every row it applies to changed
+    example  1   0 → (missing)
+    example  2   0 → (missing)
+
+payer_source_concept_id (integer): 1,051 changes
+  consistent with: missing values written as `0` in the old file
+    fits 1,051 of 1,051 changes (100%)
+    every row it applies to changed
+    example  1   0 → (missing)
+    example  2   0 → (missing)
+
+plan_concept_id (integer): 1,051 changes
+  consistent with: missing values written as `0` in the old file
+    fits 1,051 of 1,051 changes (100%)
+    every row it applies to changed
+    example  1   0 → (missing)
+    example  2   0 → (missing)
+
+plan_source_concept_id (integer): 1,051 changes
+  consistent with: missing values written as `0` in the old file
+    fits 1,051 of 1,051 changes (100%)
+    every row it applies to changed
+    example  1   0 → (missing)
+    example  2   0 → (missing)
+
+sponsor_concept_id (integer): 1,051 changes
+  consistent with: missing values written as `0` in the old file
+    fits 1,051 of 1,051 changes (100%)
+    every row it applies to changed
+    example  1   0 → (missing)
+    example  2   0 → (missing)
+
+sponsor_source_concept_id (integer): 1,051 changes
+  consistent with: missing values written as `0` in the old file
+    fits 1,051 of 1,051 changes (100%)
+    every row it applies to changed
+    example  1   0 → (missing)
+    example  2   0 → (missing)
+
+stop_reason_concept_id (integer): 1,051 changes
+  consistent with: missing values written as `0` in the old file
+    fits 1,051 of 1,051 changes (100%)
+    every row it applies to changed
+    example  1   0 → (missing)
+    example  2   0 → (missing)
+
+stop_reason_source_concept_id (integer): 1,051 changes
+  consistent with: missing values written as `0` in the old file
+    fits 1,051 of 1,051 changes (100%)
+    every row it applies to changed
+    example  1   0 → (missing)
+    example  2   0 → (missing)
+
+==========================================================================================
+CASE 6
+
+old.csv → new.csv   key: projectID
+
+3,666 rows changed, 80 remain unexplained
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  … and 75 more
+
+0 rows added, 0 removed   (3,666 → 3,666 rows)
+
+Efficiency (decimal): 80 changes
+  no rule fits, but see the partial patterns below
+
+Duration (decimal): 3,666 changes
+  consistent with: missing values written as `0` in the old file
+    fits 3,666 of 3,666 changes (100%)
+    every row it applies to changed
+    example  [row data removed]
+    example  [row data removed]
+
+Partial patterns. They fit too few changes to explain a column, so these rows still count as unexplained.
+  Efficiency: 67.5% of the changes (54 of 80) are consistent with: multiplied by 2
+    but 396 of 450 rows it applies to did not change
+    example  [row data removed]
+    example  [row data removed]
+
+==========================================================================================
+CASE 7
+
+old.parquet → new.parquet   key: game_id
+
+16 rows changed, 16 remain unexplained
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  [row data removed]
+  … and 11 more
+
+0 rows added, 0 removed   (16 → 16 rows)
+
+elo_change (float): 16 changes
+  no rule fits
+
+Columns only in new: margin
+
+==========================================================================================
+CASE 8
+
+old.csv → new.csv   key: Country, Year
+
+142,647 rows changed, none remain unexplained
+
+0 rows added, 0 removed   (155,913 → 155,913 rows)
+
+Daily new confirmed cases due to COVID-19 (rolling 7-day average, right-aligned) (decimal): 121,451 changes
+  consistent with: new values rounded to 3 decimals
+    fits 121,451 of 121,451 changes (100%)
+    every row it applies to changed
+    example  Afghanistan, 36   1.66667 → 1.667
+    example  Afghanistan, 39   0.83333 → 0.833
+
+Daily new confirmed deaths due to COVID-19 (rolling 7-day average, right-aligned) (decimal): 96,210 changes
+  consistent with: new values rounded to 3 decimals
+    fits 96,210 of 96,210 changes (100%)
+    every row it applies to changed
+    example  Afghanistan, 64   0.33333 → 0.333
+    example  Afghanistan, 67   0.33333 → 0.333
+
+Daily new confirmed cases of COVID-19 per million people (rolling 7-day average, right-aligned) (decimal): 118,491 changes
+  consistent with: new values rounded to 3 decimals
+    fits 118,491 of 118,491 changes (100%)
+    every row it applies to changed
+    example  Afghanistan, 37   0.0315 → 0.032
+    example  Afghanistan, 38   0.0252 → 0.025
+
+Daily new confirmed deaths due to COVID-19 per million people (rolling 7-day average, right-aligned) (decimal): 91,184 changes
+  consistent with: new values rounded to 3 decimals
+    fits 91,184 of 91,184 changes (100%)
+    every row it applies to changed
+    example  Afghanistan, 64   0.00833 → 0.008
+    example  Afghanistan, 65   0.0125 → 0.012
+
+Weekly case growth (%) (decimal): 128,880 changes
+  consistent with: new values rounded to tens
+    fits 128,880 of 128,880 changes (100%)
+    every row it applies to changed
+    example  Afghanistan, 55   466.6666666666667 → 470
+    example  Afghanistan, 59   116.66666666666666 → 120
+
+Weekly death growth (%) (decimal): 83,454 changes
+  consistent with: new values rounded to tens
+    fits 83,454 of 83,454 changes (100%)
+    every row it applies to changed
+    example  Afghanistan, 75   -25 → -20
+    example  Afghanistan, 77   133.33333333333334 → 130
+
+Biweekly case growth (%) (decimal): 131,285 changes
+  consistent with: new values rounded to tens
+    fits 131,285 of 131,285 changes (100%)
+    every row it applies to changed
+    example  Afghanistan, 61   225 → 220.00000000000003
+    example  Afghanistan, 62   966.6666666666666 → 969.9999999999999
+
+Biweekly death growth (%) (decimal): 91,255 changes
+  consistent with: new values rounded to tens
+    fits 91,255 of 91,255 changes (100%)
+    every row it applies to changed
+    example  Afghanistan, 83   275 → 280
+    example  Afghanistan, 85   425 → 420
+
+==========================================================================================
+CASE 9
+
+old.csv → new.csv   key: Country, Year
+
+14,662 rows changed, 14,662 remain unexplained
+  Africa, 230   Daily new confirmed cases of COVID-19: 6871 → 6873   Total confirmed cases of COVID-19: 1306515 → 1306517   Daily new confirmed cases of COVID-19 per million people: 5.003 → 5.004   Total confirmed cases of COVID-19 per million people: 951.24 → 951.241   Daily new confirmed cases due to COVID-19 (rolling 7-day average, right-aligned): 7755.286 → 7755.571   Daily new confirmed cases of COVID-19 per million people (rolling 7-day average, right-aligned): 5.646 → 5.647   Weekly cases: 54287 → 54289   Weekly case growth (%): -4.3 → -4.2   Biweekly cases: 110984 → 110986   Weekly cases per million people: 39.525 → 39.526   Biweekly cases per million people: 80.805 → 80.806
+  Africa, 231   Total confirmed cases of COVID-19: 1314194 → 1314196   Total confirmed cases of COVID-19 per million people: 956.831 → 956.832   Daily new confirmed cases due to COVID-19 (rolling 7-day average, right-aligned): 7829 → 7829.286   Weekly cases: 54803 → 54805   Biweekly cases: 111126 → 111128   Weekly cases per million people: 39.901 → 39.902   Biweekly cases per million people: 80.908 → 80.909
+  Africa, 232   Total confirmed cases of COVID-19: 1322488 → 1322490   Total confirmed cases of COVID-19 per million people: 962.869 → 962.871   Daily new confirmed cases due to COVID-19 (rolling 7-day average, right-aligned): 7769 → 7769.286   Weekly cases: 54383 → 54385   Biweekly cases: 110564 → 110566   Weekly cases per million people: 39.595 → 39.596   Biweekly cases per million people: 80.499 → 80.5
+  Africa, 233   Total confirmed cases of COVID-19: 1330536 → 1330538   Total confirmed cases of COVID-19 per million people: 968.729 → 968.73   Daily new confirmed cases due to COVID-19 (rolling 7-day average, right-aligned): 7812.143 → 7812.429   Weekly cases: 54685 → 54687   Weekly case growth (%): -1.3 → -1.2   Biweekly cases: 110064 → 110066   Biweekly case growth (%): -18.9 → -18.8   Weekly cases per million people: 39.815 → 39.816   Biweekly cases per million people: 80.135 → 80.136
+  Africa, 234   Total confirmed cases of COVID-19: 1339231 → 1339233   Total confirmed cases of COVID-19 per million people: 975.059 → 975.061   Daily new confirmed cases due to COVID-19 (rolling 7-day average, right-aligned): 7828.714 → 7829   Weekly cases: 54801 → 54803   Biweekly cases: 110650 → 110652   Weekly cases per million people: 39.899 → 39.901   Biweekly cases per million people: 80.561 → 80.563
+  … and 14,657 more
+
+16,836 rows added, 0 removed   (168,342 → 185,178 rows)
+  added, e.g. Anguilla, 66; Anguilla, 67; Anguilla, 68; Anguilla, 69; Anguilla, 70
+
+Daily new confirmed cases of COVID-19 (decimal): 10,789 changes
+  no rule fits
+
+Daily new confirmed deaths due to COVID-19 (decimal): 3,760 changes
+  no rule fits
+
+Total confirmed cases of COVID-19 (decimal): 14,208 changes
+  no rule fits
+
+Total confirmed deaths due to COVID-19 (decimal): 11,661 changes
+  no rule fits
+
+Daily new confirmed cases of COVID-19 per million people (decimal): 8,140 changes
+  no rule fits
+
+Daily new confirmed deaths due to COVID-19 per million people (decimal): 2,866 changes
+  no rule fits
+
+Total confirmed cases of COVID-19 per million people (decimal): 11,640 changes
+  no rule fits
+
+Total confirmed deaths due to COVID-19 per million people (decimal): 9,049 changes
+  consistent with: one value replaced: 3.357 → 3.21
+    fits 69 of 9,049 changes (0.7%)
+    all 69 rows with the old value changed to the new one, none kept it
+    example  China, 531   3.357 → 3.21
+    example  China, 532   3.357 → 3.21
+  consistent with: one value replaced: 3.281 → 3.209
+    fits 41 of 9,049 changes (0.4%)
+    all 41 rows with the old value changed to the new one, none kept it
+    example  China, 247   3.281 → 3.209
+    example  China, 248   3.281 → 3.209
+  unexplained: 8,939
+
+Days since the total confirmed cases of COVID-19 reached 100 (integer): 4,270 changes
+  no rule fits
+
+Days since the total confirmed deaths of COVID-19 reached 5 (integer): 3,416 changes
+  no rule fits
+
+Days since the total confirmed cases of COVID-19 per million people reached 1 (integer): 854 changes
+  no rule fits
+
+Daily new confirmed cases due to COVID-19 (rolling 7-day average, right-aligned) (decimal): 12,651 changes
+  no rule fits
+
+Daily new confirmed deaths due to COVID-19 (rolling 7-day average, right-aligned) (decimal): 7,397 changes
+  no rule fits
+
+Daily new confirmed cases of COVID-19 per million people (rolling 7-day average, right-aligned) (decimal): 9,623 changes
+  no rule fits
+
+Daily new confirmed deaths due to COVID-19 per million people (rolling 7-day average, right-aligned) (decimal): 4,921 changes
+  no rule fits
+
+Case fatality rate of COVID-19 (%) (decimal): 9,035 changes
+  no rule fits
+
+Case fatality rate of COVID-19 (%) (Only observations with ≥100 cases) (decimal): 9,035 changes
+  no rule fits
+
+Days since the total confirmed cases of COVID-19 reached 100 (with population ≥ 5M) (integer): 1,708 changes
+  no rule fits
+
+Weekly cases (decimal): 12,641 changes
+  no rule fits
+
+Weekly deaths (decimal): 7,393 changes
+  no rule fits
+
+Weekly case growth (%) (decimal): 6,014 changes
+  no rule fits
+
+Weekly death growth (%) (decimal): 4,683 changes
+  no rule fits
+
+Biweekly cases (decimal): 12,942 changes
+  no rule fits
+
+Biweekly deaths (decimal): 8,535 changes
+  no rule fits
+
+Biweekly case growth (%) (decimal): 6,538 changes
+  no rule fits
+
+Biweekly death growth (%) (decimal): 5,144 changes
+  no rule fits
+
+Weekly cases per million people (decimal): 10,012 changes
+  no rule fits
+
+Weekly deaths per million people (decimal): 5,832 changes
+  no rule fits
+
+Biweekly cases per million people (decimal): 10,305 changes
+  no rule fits
+
+Biweekly deaths per million people (decimal): 6,569 changes
+  no rule fits
+
+==========================================================================================
+CASE 10
+
+old.csv → new.csv   key: gppd_idnr
+
+186 rows changed, 186 remain unexplained
+  IND0000004   other_fuel1: Oil → (missing)
+  IND0000005   other_fuel1: Oil → (missing)
+  IND0000006   other_fuel1: Oil → (missing)
+  IND0000009   other_fuel1: Oil → (missing)
+  IND0000011   other_fuel1: Oil → (missing)
+  … and 181 more
+
+0 rows added, 0 removed   (901 → 901 rows)
+
+other_fuel1 (text): 186 changes
+  no rule fits
+
+==========================================================================================
+CASE 11
+
+old.csv → new.csv   key: Country, Year
+
+2,609 rows changed, 2,609 remain unexplained
+  Africa, -21   Weekly cases: 2105 → (missing)   Weekly deaths: 46 → (missing)
+  Africa, -20   Weekly cases: 1846 → (missing)   Weekly deaths: 43 → (missing)
+  Africa, -19   Weekly cases: 1733 → (missing)   Weekly deaths: 37 → (missing)
+  Africa, -18   Weekly cases: 670 → (missing)   Weekly deaths: 5 → (missing)
+  Africa, -17   Weekly cases: 670 → (missing)   Weekly deaths: 5 → (missing)
+  … and 2,604 more
+
+0 rows added, 0 removed   (20,735 → 20,735 rows)
+
+Weekly cases (decimal): 1,349 changes
+  no rule fits
+
+Weekly deaths (decimal): 1,349 changes
+  no rule fits, but see the partial patterns below
+
+Weekly case growth (%) (decimal): 1,260 changes
+  no rule fits
+
+Weekly death growth (%) (decimal): 773 changes
+  no rule fits
+
+Partial patterns. They fit too few changes to explain a column, so these rows still count as unexplained.
+  Weekly deaths: 42.6% of the changes (576 of 1,349) are consistent with: missing values written as `0` in the old file
+    but 6 of 582 rows it applies to did not change
+    example  Algeria, -21   0 → (missing)
+    example  Algeria, -20   0 → (missing)
+
+==========================================================================================
+CASE 12
+
+old.parquet → new.parquet   key: game_id
+
+27,902 rows changed, none remain unexplained
+
+0 rows added, 0 removed   (77,872 → 77,872 rows)
+
+date (date): 27,902 changes
+  consistent with: day and month swapped
+    fits 27,902 of 27,902 changes (100%)
+    every row it applies to changed
+    example  [row data removed]
+    example  [row data removed]

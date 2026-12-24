@@ -1,0 +1,103 @@
+DOES RESIDIFF EXPLAIN DIFFERENCES CAUSED BY REAL CODE CHANGES?   RESULT: NO
+
+Measured on 2026-12-24 and 2026-12-25 with residiff 0.2.0 as published. PROTOCOL.txt and
+CASES.txt are unchanged since they were committed, before any run (42d3c2d).
+
+
+DECISION
+
+                                                      needed    measured
+  cases where residiff helps (yes or partly)          6 of 12   11 of 12    met
+  cases where it helps and the baseline does not      3         0           failed
+
+Both conditions had to be met, so the project stays closed. With the report of residiff,
+the cause was found almost every time. But 50 changed rows were enough for that, too: the
+baseline helped in all 12 cases, also in the one where residiff misled its reader.
+
+The early stop did not apply: after the first 6 cases residiff had helped in 6.
+Counting only "yes", it is 10 of 12 for both, and again 0 cases for residiff alone.
+
+
+TABLE
+
+  "Explained" is what residiff itself explained: changed rows with nothing left unexplained.
+  The last two columns are the marks of the reader with the report and of the one with 50 rows.
+
+      commit                        true cause                           explained           residiff    50 rows
+  1   transfermarkt 0804a91         missing names from a second source   0 of 16,638         yes         yes
+  2   nba-monte-carlo 0875518       new rating formula                   0 of 907            yes         yes
+  3   dbt-synthea 12766d7           join on the wrong column             0 of 54             yes         yes
+  4   transfermarkt 3232e48         club at the date, not of today       0 of 80,977         partly      partly
+  5   dbt-synthea 6383f36           0 became empty                       1,051 of 1,051      yes         yes
+  6   powerplantmatching 65e7cdc    mean instead of sum in an average    3,586 of 3,666      yes         yes
+  7   powerlifting 759f600          no difference on this input          -                   -           -
+  R1  nba-monte-carlo 6d13a64       new rating formula                   0 of 16             yes         yes
+  8   covid-19-data ac88f1f9        fewer decimals                       142,647 of 142,647  yes         yes
+  9   covid-19-data b5531731        territories counted in a country     0 of 14,662         yes         yes
+  10  power-plant-database b8dd3a7  value left over from the row before  0 of 186            misleading  partly
+  11  covid-19-data bd989571        sums leak between countries          0 of 2,609          yes         yes
+  12  transfermarkt e8a1976         day and month change places          27,902 of 27,902    yes         yes
+
+ANSWERS.txt has all 24 answers and the reason for every mark, REPORTS.txt the 12 reports. Rows
+quoted from sources with an unclear licence were removed from both, see SOURCES.txt.
+
+
+WHAT IT SHOWS
+
+  - In 8 of 12 cases residiff explained no row. Its report still helped in 7 of them (6 yes,
+    1 partly), through the example rows and the counts per column. So the listing helped,
+    not the rules.
+  - Where the rules explained every row (5, 8 and 12), 50 rows showed the same.
+  - In case 6 the rules explained the side effect in all rows, but not the main change: they
+    found "multiplied by 2" in 54 of 80 values. The reader worked out the rest.
+  - In case 10 the report shows only the changed column. That all these plants use water or
+    nuclear power is in an unchanged column, which the 50 rows contain and the report does
+    not. Without it, the reader took a repaired mistake for a new rule about coal plants.
+  - The reports are 32 times shorter than the 50 rows (19 kB against 588 kB for 12 cases).
+    That is an advantage, but it was not part of the decision rule.
+
+
+WHAT WAS DIFFERENT FROM THE PLAN
+
+  - Case 7: old and new are identical, because the input has no weight of 0 kg. The first
+    reserve took its place, as planned. It has only 16 rows, and the rules need 20.
+  - Added after the protocol: the old version ran twice in every case, and had to give the
+    same table both times. In case 4 it did not at first: with several threads, a query of
+    the project picks one of several rows at random. So cases 1, 3, 4, 5, 7 and 12 ran with
+    one thread, old and new alike.
+  - Case 3: the new join repeats some rows, so 5 keys are no longer unique. residiff does
+    not match these, as documented. The sample has them, like a join in SQL.
+  - Cases 8 and 9: packages for upload, chat and web access were replaced by empty stand-ins.
+    Case 11 reads "latest.csv", the default choice of that script.
+  - Third-party code was to run only in containers. Once, by mistake, pytest was started in the
+    main folder after the measurements, and tried to load 15 files of two projects. Nine tests
+    of powerplantmatching stopped at their first lines, because a package was missing. One
+    settings file of dbt_utils ran, which only defines functions, and pytest refused its five
+    copies. A repeat in a container showed no file written and no network used by them. No
+    test ran, and the results are not affected. pytest.ini now keeps pytest out of bench/data.
+  - Some answers are longer than 120 words, up to 139. Both readers did this about equally.
+  - Both readers read cases 1 to 6 first, and the others after the early stop was checked,
+    in the same session. The logs show that they opened only their own files.
+
+
+WHAT WEAKENS IT
+
+  - 12 cases from 7 projects are not a sample.
+  - Reader 1 wrote that it recognised the likely project in most cases, which may have helped.
+    Reader 2 wrote nothing about that, but some of its answers name the source, too.
+  - Claude played all roles in this test: both readers and the judge. A person may read 50
+    long rows less well than a model does.
+  - Some marks could be argued: both readers in case 4 between "partly" and "misleading",
+    reader 1 in cases 2 and 7 and reader 2 in case 10 between "yes" and "partly". The second
+    condition could only be met if the baseline had failed in at least 3 cases. It failed in
+    none, and case 4 alone does not change that.
+
+
+REPEATING IT
+
+  bash bench/causes/images.sh                 container images
+  bash bench/causes/run.sh 01                 old, new and the repeat of one case
+  python bench/causes/readers.py 01           report and rows for the readers
+  python bench/causes/judge.py 01             material for the judge
+  The code of both versions has to be unpacked to bench/data/causes/<case>/old and /new first,
+  with the inputs named above. Answers of a model will not be the same again.

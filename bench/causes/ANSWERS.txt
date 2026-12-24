@@ -1,0 +1,268 @@
+THE ANSWERS OF THE TWO READERS AND THE MARKS OF THE JUDGE
+
+The wording is unchanged, but values quoted from the tables are replaced by "[row data removed]"
+in cases 1, 2, 4, 6, 7 and 12: it is not clear that their sources allow publishing them.
+SOURCES.txt says where the remaining values come from.
+
+The judge saw the two statements of a case as A and B, without knowing which reader wrote them.
+Case 7 is reserve R1, see RESULT.txt.
+
+==========================================================================================
+CASE 1
+
+Reader 1, with the report of residiff. Statement A, mark: yes
+
+The club names of a game are no longer taken only from a join to the clubs table; when that lookup finds nothing, the name now falls back to the one recorded in the raw game data itself (something like coalesce(clubs.name, game.club_name)).
+
+Basis: all examples go from missing to a real name, never from one name to another. The clubs shown are mostly lower-league or cup teams ([row data removed]), which a clubs table covering only the main leagues would lack. In some games only the home name was filled, so the away name was probably already there. No rows were added or removed, so the join itself did not change the row set. I cannot tell from the file whether it is a fallback or a full switch of the name source.
+
+Judge: It says that missing club names now fall back to a second source when the clubs table has no match, which is the change; only the exact source (raw game record instead of the game events) is off.
+
+Reader 2, with 50 changed rows. Statement B, mark: yes
+
+Most likely the club name columns got a fallback: where the join to the clubs table on club id finds no name, the code now takes the name from the raw game record (something like coalesce(clubs.name, game's own club name)) instead of leaving it empty.
+
+Basis: only home_club_name and away_club_name change, and always from empty to a value; names already filled are untouched. The filled clubs are lower-division or foreign cup opponents that a clubs table of the covered leagues would lack. The new names are short everyday forms ([row data removed]), while the existing ones are often full official names ([row data removed]), so they seem to come from a second source. In row 40 one name stays empty, which fits a fallback whose source is also missing.
+
+Judge: It names the same fallback for clubs missing from the clubs table; it also gives the raw game record instead of the game events as the second source.
+
+==========================================================================================
+CASE 2
+
+Reader 1, with the report of residiff. Statement B, mark: yes
+
+The Elo update formula now also uses the scoring margin: a margin-of-victory multiplier was added to the elo_change calculation, which earlier used only win/loss and the expected result.
+
+Basis: elo_change differs in all 907 games, while the ratings are the same in 15 games, probably each team's first game with an unchanged starting value; the other rating differences are then just carried forward. The signs stay the same but the ratio new/old varies by game ([row data removed]), so it is not a new constant K. Games 1 and 3 had almost the same old change ([row data removed]) but very different new ones ([row data removed]), so a new per-game input must have entered. The margin itself is my inference; the file does not show scores.
+
+Judge: It names the central change, that the rating change formula now depends on the margin of victory, and points to the right formula, but it misses the new weight and the new home advantage.
+
+Reader 2, with 50 changed rows. Statement A, mark: yes
+
+The formula that computes elo_change was replaced, in how margin of victory enters: the update is now 20 x (win/loss - expected) x a margin-of-victory multiplier.
+
+Basis: in the old table a winner could lose rating ([row data removed]), as if the result were a margin-based score compared with the expected one. In the new table the sign always follows the winner, and extreme changes are larger ([row data removed]). By hand, rows 1, 2, 14, 29 and 34 give whole-number margins with ((margin+3)^0.8)/(7.5+0.006 x rating gap) and 100 points of home advantage. I could not reconstruct the exact old formula.
+
+Teams and winners are unchanged; the pre-game ratings differ only because changes accumulate, hence small gaps in early games.
+
+Judge: It says the rating change formula was replaced, with a margin-of-victory multiplier and the weight 20, and its basis also gives the 100 points of home advantage; it only wrongly suggests that the margin already played a role before.
+
+==========================================================================================
+CASE 3
+
+Reader 1, with the report of residiff. Statement A, mark: yes
+
+The join that links conditions to visits/encounters was corrected (its key or condition): it used to match nothing, and now it finds the visit, and through it the visit detail and the provider.
+
+Basis: provider_id, visit_occurrence_id and visit_detail_id all go together from missing to a value in all 54 matched rows, which points to one shared left join that failed before, not three separate changes. The table grew from 59 to 70 rows without new keys, and 5 keys that were unique are now repeated, so the join now matches several visit rows for some conditions (fan-out). condition_occurrence_id only shifts or swaps by small amounts, which fits a row number that is generated after the join. I cannot tell from the file what exactly was wrong in the join condition.
+
+Judge: It says the join from conditions to visits had a wrong key or condition, matched nothing before and now fills visit, visit detail and provider, which is the true cause.
+
+Reader 2, with 50 changed rows. Statement B, mark: yes
+
+The query now joins the conditions to the visit data (visit occurrence and visit detail, probably through the encounter id) and takes provider_id, visit_occurrence_id and visit_detail_id from there; before, these three columns were always empty (hard-coded null, or a join that never matched).
+
+Basis: in all 50 rows the three columns go from empty to a value together, while concept, dates and codes stay the same.
+
+The join also multiplies rows: old condition 34 appears as new ids 31, 40 and 43, with the same visit 354 but visit details 297, 360 and 363; old 36, 40 and 42 behave alike. So a visit with several visit details gives several condition rows. The shifted condition_occurrence_id looks like a side effect: it is a row number, recalculated over more rows.
+
+Judge: It points to the join to the visit data through the encounter id as what now fills the three columns, and names a join that never matched as one of two explanations for the old state.
+
+==========================================================================================
+CASE 4
+
+Reader 1, with the report of residiff. Statement A, mark: partly
+
+current_club_id is now the club the player belonged to on the valuation date, taken from the dated market value record, instead of the player's present club joined from the players table.
+
+Basis: for one player the old value is the same club on every date, while the new value follows time: [row data removed]. The new column current_club_name and the type change from text to integer also point to a different source for the club. player_club_domestic_competition_id changes in fewer rows, as expected if it is looked up from the new club and old and new club often share a league. Only 18% of rows changed, so there may be a fallback to the present club, but the file does not show that.
+
+Judge: It describes correctly that the player's club of today was replaced by the club on the valuation date, but it names the market value record as the source instead of the last transfer before the date.
+
+Reader 2, with 50 changed rows. Statement B, mark: partly
+
+The club of a valuation now comes from the valuation record itself, so it is the player's club on that date; before, it was the player's present (latest) club from the players table, repeated on every date.
+
+Basis: market values are unchanged, but the club id moves to where the player was then ([row data removed]). The new current_club_name column carries that historical name.
+
+The competition id is looked up from the new club id. It is empty for clubs that a clubs table of the covered leagues would lack (youth and B teams, lower divisions, [row data removed]).
+
+In rows 2 and 25 the new name and id seem not to belong together, so the id may be filled in separately there.
+
+Judge: It describes correctly the move from the club of today to the club on that date, but it says the club comes from the valuation record itself, not from the last transfer before the date.
+
+==========================================================================================
+CASE 5
+
+Reader 1, with the report of residiff. Statement A, mark: yes
+
+The hard-coded placeholder for the unmapped concept columns was changed from the constant 0 to NULL (for example "0 as payer_concept_id" became "cast(null as integer)").
+
+Basis: eight concept id columns (payer, plan, sponsor and stop reason, each with its source concept) go from 0 to missing in all 1,051 rows of the table, with no exception. So these columns never held a real value in the old table and hold none in the new one, which looks like a constant in the select list and not like looked-up data. No other column changed and the rows are the same. The file cannot fully rule out that a coalesce(..., 0) around an always empty lookup was removed, but the constant is the simpler explanation.
+
+Judge: It says the constant 0 for the unmapped concept id columns was changed to NULL in all rows, which is exactly the true cause.
+
+Reader 2, with 50 changed rows. Statement B, mark: yes
+
+The hard-coded constant for the eight concept id columns that this pipeline does not map (payer, plan, sponsor and stop reason, each with its source concept id) was changed from 0 to null in the final select.
+
+Basis: in all 50 rows exactly these eight columns go from 0 to empty together, whatever the person, date or payer, including NO_INSURANCE. Nothing else changes: same keys, dates, payer and plan source values. So no join or filter seems involved, and since every old value is 0, there is no sign that a real concept lookup was lost.
+
+The rows alone do not separate a literal "0" replaced by "null" from a dropped "replace missing with 0" step (such as coalesce(..., 0)); I consider the literal more likely, because the columns never hold any other value.
+
+Judge: It says the hard-coded 0 in the eight unmapped concept id columns was changed to null, which is exactly the true cause.
+
+==========================================================================================
+CASE 6
+
+Reader 1, with the report of residiff. Statement B, mark: yes
+
+The step that aggregates several units into one plant was changed: Efficiency and Duration are now a proper capacity-weighted average, with a sum of the weighted values that stays missing when there is no data.
+
+Basis: Efficiency grows by exactly the number of units in the group: 4 times for groups of four IDs, 2 times for pairs. So the old code divided by the unit count once too often, for example taking the mean of efficiency × capacity and then dividing by the total capacity. The unchanged rows are probably single units. Duration was 0 in all 3,666 rows and is now missing, which fits a plain sum over only missing values (gives 0) replaced by one that keeps them missing. The exact function used is my inference.
+
+Judge: It names the change to a weighted average built with a sum, and explains that the old code took the mean of efficiency times capacity and then divided by the total capacity.
+
+Reader 2, with 50 changed rows. Statement A, mark: yes
+
+The step that combines the units of a plant into one row now computes Efficiency and Duration as a proper capacity-weighted average that keeps missing values empty; before, Duration was simply summed and Efficiency was averaged wrongly.
+
+Basis: Duration goes from 0.0 to empty in every row, also for one-unit plants. A sum over only missing values gives 0, an average gives empty. Volume, dam height and storage capacity, where a sum makes sense, stay 0.0.
+
+The only Efficiency change is row 7, a plant with three units: [row data removed], exactly three times. That fits a mean taken over already capacity-weighted values, so divided once too often by the number of units. One-unit plants keep their efficiency, as expected. Exact code cannot be told from one such row.
+
+Judge: It says the aggregation of units now computes a proper capacity-weighted average of efficiency, and explains that the old value was a mean of weighted values, divided once too often by the number of units.
+
+==========================================================================================
+CASE 7
+
+Reader 1, with the report of residiff. Statement B, mark: yes
+
+The Elo change formula now takes the margin of victory into account: the score margin is computed as a new column and scales elo_change.
+
+Basis: the only new column is margin, and elo_change differs in all 16 games while nothing else changed. The ratio new/old varies from game to game ([row data removed]), so it is not just a new constant K.
+
+One thing does not fit a pure multiplier: game 4 changes sign ([row data removed]). So the same commit probably also changed how the winner or the expected result enters the formula. I cannot tell from the file what that part was.
+
+Judge: It names the central change, that the margin of victory now scales the rating change, and suspects a further change in how the result enters, but it misses the new weight.
+
+Reader 2, with 50 changed rows. Statement A, mark: yes
+
+The Elo change formula was replaced: the winner now counts as a full win and margin of victory enters as a multiplier, instead of turning the margin into a partial score; the margin is now also an output column.
+
+Basis: rows 9 and 10 have the same rating gap, and their new values differ exactly by [row data removed], so by ln(margin+1). The new values fit 20 x (result - expected) x ln(margin+1) x 2.2/(2.2 + 0.001 x gap), with 52 points of home advantage.
+
+The old values fit 60 x (score - expected), with a stepped score by margin: 0.585 up to 3 points, 0.85 for 12 to 16, 1 from 17. So narrow winners could lose rating (rows 5 and 12).
+
+Judge: It names all three parts of the formula change: the margin of victory as a multiplier, a plain win or loss instead of a result graded by the margin, and the weight 20 instead of 60.
+
+==========================================================================================
+CASE 8
+
+Reader 1, with the report of residiff. Statement B, mark: yes
+
+The rounding was made coarser: the rolling 7-day averages are now rounded to 3 decimals instead of 5, and the growth rates, which were not rounded before, are now rounded to 1 decimal while they are still fractions, before the multiplication by 100.
+
+Basis: the old averages have at most 5 decimals (1.66667, 0.00833) and the new ones 3, in every affected row. The growth columns look rounded to tens, but values like 220.00000000000003 and 969.9999999999999 are what 2.2 × 100 and 9.7 × 100 give in floating point. So a round(1) comes before the conversion to percent. This part may be unintended, since 1 decimal of a percent was probably the goal.
+
+Judge: It names the same two rounding changes, including that the growth rates are rounded while they are still fractions.
+
+Reader 2, with 50 changed rows. Statement A, mark: yes
+
+Only the rounding of the output changed: the 7-day rolling averages are now rounded to 3 decimals instead of 5, and the weekly and biweekly growth rates, unrounded before, are now rounded to 1 decimal.
+
+The growth rate is rounded while still a fraction and multiplied by 100 afterwards, so the percentages jump in steps of 10 (39.39 -> 40, -4.73 -> -0.0). Leftovers such as 110.00000000000001 (1.1 x 100) and 25.0 -> 20.0 (0.25 rounded to 0.2) show this order. It looks like an unintended loss of precision.
+
+All counts, totals, per-million values, doubling days and fatality rates are unchanged, so neither the input nor the calculation itself seems to have changed.
+
+Judge: It names both rounding changes exactly: averages to 3 decimals instead of 5, and growth rates to 1 decimal before the multiplication by 100.
+
+==========================================================================================
+CASE 9
+
+Reader 1, with the report of residiff. Statement B, mark: yes
+
+Overseas territories and special regions are now split out of their parent country and kept as separate locations, instead of being summed into it (for example Anguilla out of the United Kingdom, Hong Kong and Macao out of China).
+
+Basis: 16,836 rows were added and none removed, and the examples are all Anguilla, a British territory. China's total deaths per million fall (3.281 to 3.209, 3.357 to 3.21), as they would if a region were taken out of its sum. Africa gains just 2 cases from day 230 on, which fits a very small territory now counted by its own continent. The changed growth, rolling and "days since" columns simply follow from the new totals.
+
+Judge: It says territories such as Hong Kong are now split out of their parent country instead of being summed into it, which is what the change did; only the detail of the unused copy is missing.
+
+Reader 2, with 50 changed rows. Statement A, mark: yes
+
+Overseas territories and special regions are now kept as separate locations instead of being added into their parent country when the provincial rows of the source are summed.
+
+Basis: exactly the countries with such territories fall: China (111451 -> 99604 cases, probably Hong Kong and Macao), France, the United Kingdom, the Netherlands, and New Zealand by one case. The continents shift accordingly: Europe and the European Union fall; North America, Oceania, South America and Africa rise.
+
+"World excl. China" rises by about what China loses, and high income rises while upper middle income falls. The world total stays practically the same, so cases were reassigned, not added or removed.
+
+All other changed columns (averages, growth, days since a threshold) follow from the counts.
+
+Judge: It says territories are now kept as separate locations instead of being summed into their parent country, which is what the change did; only the detail of the unused copy is missing.
+
+==========================================================================================
+CASE 10
+
+Reader 1, with the report of residiff. Statement B, mark: misleading
+
+The code now deliberately leaves out oil as a secondary fuel, most likely for thermal (coal) plants where oil is only used for start-up or flame support, so other_fuel1 stays empty there.
+
+Basis: the only changed column is other_fuel1, in 186 of 901 rows, and all five examples go from Oil to missing. No row was added or removed and no other column changed, not even another fuel column, so the value was dropped and not moved elsewhere.
+
+What I cannot tell from the file: whether every Oil entry disappeared or only those of some plants, and whether all 186 changes are Oil. The start-up fuel reason is my inference, because the file does not show the primary fuel.
+
+Judge: Its main statement says that oil is now deliberately left out as a second fuel, most likely for coal plants, while the true cause is a value left over from the previous plant at hydro and nuclear plants.
+
+Reader 2, with 50 changed rows. Statement A, mark: partly
+
+The code that reads the Indian plants (Central Electricity Authority file) no longer gives hydro and nuclear plants a secondary fuel; before, it wrongly set other_fuel1 to Oil for them.
+
+Basis: every changed row is Indian, from that one source, and Hydro (one is Nuclear, R.A.P.S.). The only change is other_fuel1: Oil -> empty. Names, capacities, years and generation stay the same, so the input is read and matched as before. No coal or gas plant is among the rows, which suggests that their Oil entry is kept.
+
+The rows do not show how Oil got there. I think it most likely that a blank or "not applicable" entry in the secondary fuel column was translated to Oil and is now treated as missing.
+
+Judge: It describes correctly that hydro and nuclear plants wrongly had Oil as second fuel and are now empty, but it misses that the value was carried over from the plant before and suggests a wrong translation of blank entries instead.
+
+==========================================================================================
+CASE 11
+
+Reader 1, with the report of residiff. Statement B, mark: yes
+
+The 7-day rolling window (and the growth based on it) is now calculated separately for each country; before, it ran over the whole table, so the first days of a country included the last days of the country above it.
+
+Basis: Africa has 2,105 weekly cases on its very first day in the old table, and the value then falls day by day (1846, 1733, 670), as it would when another country's rows leave the window. In the new table these first days are missing, because fewer than 7 own days exist. The 1,349 changes are about 6 per country for some 225 countries, exactly the length of an incomplete 7-day window. The number of countries is my estimate; the file does not show it.
+
+Judge: It says the 7-day window now runs separately for each country, while before the first days of a country included days of the country above it, which is the true cause.
+
+Reader 2, with 50 changed rows. Statement A, mark: yes
+
+The weekly sums and weekly growth rates are now calculated separately for each country; before, the 7-day window and the comparison with the week before ran over the whole table and crossed from one country into the next.
+
+Basis: only weekly cases, weekly deaths and their growth rates change, always from a value to empty, and only in the first days of a country's series. The old values cannot belong to that country: Ghana shows 519 weekly cases with 6 in total, Senegal 10479 with 3. In the second week the sums stay, but the growth rates disappear, because that country has no earlier full week to compare with.
+
+The 7-day averages and doubling days are unchanged.
+
+Judge: It says the 7-day window is now calculated separately for each country and before crossed from one country into the next, which is the true cause.
+
+==========================================================================================
+CASE 12
+
+Reader 1, with the report of residiff. Statement B, mark: yes
+
+The order in which the date text is parsed was changed between month-first and day-first, most likely from month-first to an explicit day-first format (such as %d/%m/%Y).
+
+Basis: date is the only changed column, and all 27,902 changes are an exact swap of day and month. That is 36% of the rows, which is the share of dates where the swap gives another valid date (day at most 12 and different from the month). Dates with a day above 12 are the same in both versions, so at least one version must have a fallback to the other order.
+
+The direction, meaning which version is the correct one, is my inference; the file does not prove it.
+
+Judge: It names the change of the parsing order, most likely from month-first to day-first, which is the true cause, although it leaves some doubt about the direction.
+
+Reader 2, with 50 changed rows. Statement A, mark: yes
+
+The game date is now parsed with the day first (such as dayfirst=True) instead of the month first.
+
+Basis: only the date column changes, and in all 50 rows day and month are swapped while the year stays. In every row both numbers are at most 12 and differ, so only ambiguous dates are affected.
+
+The change was probably made for newer input written as day/month/year: for the games from December 2024 on, the new date fits season and round ([row data removed]). For the older games the old date was right and the new one is wrong ([row data removed]), so the input seems to mix two date orders.
+
+Judge: It says dates are now parsed with the day first instead of the month first, and even notes that this is wrong for the older games.
