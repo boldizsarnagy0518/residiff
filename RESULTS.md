@@ -70,7 +70,8 @@ Nothing was changed after this round. The new rules had no bug to fix, and the o
 
 - The condition that became stricter: the author's own development data showed that a rare value can turn into a very common one by chance. The estimate of chance for replaced values was changed for that, before the freeze and before the hidden data existed. No limit was changed. It is listed at the end of the spec.
 - Generator and rules come from separate sessions but have a common origin, as before.
-- The author of the generator found nine places in the spec unclear and wrote down how they were read, in `bench/hidden_v2/NOTES.txt`.
+- The spec left many details open. The author of the generator lists 30 decisions on how it was read in `bench/hidden_v2/NOTES.txt`. Another author could have built harder cases from the same spec.
+- The checker of the generated data was corrected twice while it was written: one condition was counted wrongly, and one was stricter than the spec. The data was not changed for that.
 - One round, 2,000 rows per table, no two causes in one cell.
 
 ### Everything else is the same
