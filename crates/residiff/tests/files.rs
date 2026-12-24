@@ -285,3 +285,90 @@ fn errors_name_the_file_and_the_column() {
     let error = compare(&other, &good, &key("id"), &options).unwrap_err();
     assert!(matches!(error, Error::UnknownFileType { .. }));
 }
+
+const WITH_COMMAS: [&str; 2] = [
+    "id,price,note\n1,2.50,a\n2,3.75,\"b; c\"\n3,1,d\n",
+    "id,price,note\n1,2.5,a\n2,3.8,\"b; c\"\n4,1,d\n",
+];
+const WITH_SEMICOLONS: [&str; 2] = [
+    "\u{feff}id;price;note\r\n1;2.50;a\r\n2;3.75;\"b; c\"\r\n3;1;d\r\n",
+    "\u{feff}id;price;note\r\n1;2.5;a\r\n2;3.8;\"b; c\"\r\n4;1;d\r\n",
+];
+
+/// The report without the file names, which are different in each test folder.
+fn result_of(report: Report) -> Report {
+    Report {
+        old: String::new(),
+        new: String::new(),
+        ..report
+    }
+}
+
+#[test]
+fn semicolons_give_the_same_report_as_commas() {
+    let commas = result_of(diff_text(WITH_COMMAS[0], WITH_COMMAS[1])).to_json();
+    let semicolons = diff_text(WITH_SEMICOLONS[0], WITH_SEMICOLONS[1]);
+    assert_eq!(semicolons.rows.changed, 1);
+    assert_eq!((semicolons.rows.added, semicolons.rows.removed), (1, 1));
+    assert_eq!(result_of(semicolons).to_json(), commas);
+    // Each file is looked at on its own.
+    assert!(diff_text(WITH_COMMAS[0], WITH_SEMICOLONS[0]).is_equal());
+}
+
+#[test]
+fn rows_decide_if_the_header_has_commas_and_semicolons() {
+    let semicolon = "id;price, net\n1;5\n2;6\n";
+    assert_eq!(
+        diff_text(semicolon, "id;price, net\n1;5\n2;7\n").columns[0].name,
+        "price, net"
+    );
+    let comma = "id,size; cm\n1,5\n2,6\n";
+    assert_eq!(
+        diff_text(comma, "id,size; cm\n1,5\n2,7\n").columns[0].name,
+        "size; cm"
+    );
+    // A semicolon in a text cell does not make the file unclear.
+    assert!(diff_text("id,a\n1,x;y\n", "id,a\n1,x;y\n").is_equal());
+    // Neither does a decimal comma. Such a number is compared as text.
+    let report = diff_text("id;a\n1;2,50\n", "id;a\n1;2,5\n");
+    assert_eq!((report.columns.len(), report.rows.changed), (1, 1));
+}
+
+#[test]
+fn an_unclear_delimiter_is_an_error_until_it_is_given() {
+    let folder = TempDir::new().unwrap();
+    // Two columns either way: `id` and `a;b`, or `id,a` and `b`.
+    let old = write(&folder, "old.csv", "id,a;b\n1,2;3\n");
+    let new = write(&folder, "new.csv", "id,a;b\n1,2;4\n");
+    let with = |delimiter, key: &str| {
+        let options = Options {
+            delimiter,
+            ..Options::default()
+        };
+        compare(&old, &new, &[key.to_string()], &options)
+    };
+    let error = with(None, "id").unwrap_err();
+    assert!(matches!(&error, Error::UnclearDelimiter { path } if path.ends_with("old.csv")));
+    assert_eq!(with(Some(','), "id").unwrap().columns[0].name, "a;b");
+    assert_eq!(with(Some(';'), "id,a").unwrap().columns[0].name, "b");
+}
+
+#[test]
+fn any_ascii_character_can_be_given_but_not_a_quote() {
+    let folder = TempDir::new().unwrap();
+    let old = write(&folder, "old.csv", "id|a\n1|2\n");
+    let with = |delimiter| {
+        let options = Options {
+            delimiter: Some(delimiter),
+            ..Options::default()
+        };
+        compare(&old, &old, &["id".to_string()], &options)
+    };
+    assert!(with('|').unwrap().is_equal());
+    for wrong in ['"', '\n', 'é', '→'] {
+        assert!(matches!(with(wrong), Err(Error::BadDelimiter { .. })));
+    }
+    // Without the option, the message lists what was read as a column.
+    let error = compare(&old, &old, &["id".to_string()], &Options::default()).unwrap_err();
+    assert!(error.to_string().contains("id|a"), "{error}");
+}

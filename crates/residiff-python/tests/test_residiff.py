@@ -34,3 +34,13 @@ def test_key_may_be_a_list(files):
 def test_errors_are_python_exceptions(files):
     with pytest.raises(residiff.ResidiffError, match="nope"):
         residiff.compare(*files, key="nope")
+
+
+def test_semicolons(files, tmp_path):
+    old, _ = files
+    copy = tmp_path / "copy.csv"
+    copy.write_text(old.read_text().replace(",", ";"))
+    assert residiff.compare(old, copy, "id").is_equal
+    assert residiff.compare(copy, copy, "id", delimiter=";").is_equal
+    with pytest.raises(residiff.ResidiffError, match="id;price"):
+        residiff.compare(copy, copy, "id", delimiter=",")

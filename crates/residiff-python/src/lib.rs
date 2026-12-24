@@ -54,9 +54,10 @@ impl Report {
     }
 }
 
-/// Compares two CSV or Parquet files. `key` is one column name or a list of names.
+/// Compares two CSV or Parquet files. `key` is one column name or a list of names. `delimiter` is the
+/// character between the columns of CSV files; without it, comma or semicolon is found out for each file.
 #[pyfunction]
-#[pyo3(signature = (old, new, key, *, examples = 5, memory_mb = 1024))]
+#[pyo3(signature = (old, new, key, *, examples = 5, memory_mb = 1024, delimiter = None))]
 fn compare(
     py: Python<'_>,
     old: PathBuf,
@@ -64,6 +65,7 @@ fn compare(
     key: Key,
     examples: usize,
     memory_mb: u64,
+    delimiter: Option<char>,
 ) -> PyResult<Report> {
     let key = match key {
         Key::One(name) => vec![name],
@@ -72,6 +74,7 @@ fn compare(
     let options = residiff_core::Options {
         examples,
         memory_mb,
+        delimiter,
     };
     // `detach` lets other Python threads run while the comparison works.
     py.detach(|| residiff_core::compare(&old, &new, &key, &options))

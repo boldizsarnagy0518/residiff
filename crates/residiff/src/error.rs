@@ -14,6 +14,14 @@ pub enum Error {
     #[error("{path}: unknown file type, expected .csv, .tsv, .parquet or .pq")]
     UnknownFileType { path: String },
 
+    #[error(
+        "{path}: commas and semicolons could both separate the columns, please say which one does"
+    )]
+    UnclearDelimiter { path: String },
+
+    #[error("{delimiter:?} cannot separate columns, expected one ASCII character such as ;")]
+    BadDelimiter { delimiter: char },
+
     #[error("{path}: column `{column}` appears more than once")]
     RepeatedColumn { path: String, column: String },
 

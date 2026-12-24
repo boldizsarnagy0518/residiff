@@ -22,6 +22,10 @@ struct Arguments {
     /// Print the report as JSON
     #[arg(long)]
     json: bool,
+    /// The character between the columns of CSV files, for example --delimiter ";". Default: comma
+    /// or semicolon, found out for each file. No effect on Parquet
+    #[arg(long)]
+    delimiter: Option<char>,
     /// How many unexplained, added and removed rows to show
     #[arg(long, default_value_t = 5)]
     examples: usize,
@@ -35,6 +39,7 @@ fn main() -> ExitCode {
     let options = Options {
         examples: arguments.examples,
         memory_mb: arguments.memory,
+        delimiter: arguments.delimiter,
     };
     match compare(&arguments.old, &arguments.new, &arguments.key, &options) {
         Ok(report) => {

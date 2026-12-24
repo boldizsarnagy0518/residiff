@@ -15,6 +15,9 @@ use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use crate::error::{Error, Result};
 use crate::value::{ColumnType, Decimal, Value, is_missing_word, type_of_text};
 
+/// How many rows to look at when the header does not show which character separates the columns.
+const ROWS_TO_CHECK: usize = 100;
+
 /// A column as the file describes it, before any row is read.
 #[derive(Debug, Clone)]
 pub struct Column {
@@ -42,16 +45,22 @@ enum Format {
 }
 
 impl Table {
-    /// Opens a file and reads only its column names and types.
-    pub fn open(path: &Path) -> Result<Table> {
+    /// Opens a file and reads only its column names and types. `delimiter` separates the columns of a
+    /// CSV file; without it, the file decides. It means nothing for Parquet.
+    pub fn open(path: &Path, delimiter: Option<char>) -> Result<Table> {
         let shown = path.display().to_string();
         let extension = path
             .extension()
             .map(|e| e.to_string_lossy().to_lowercase())
             .unwrap_or_default();
         let format = match extension.as_str() {
-            "csv" => Format::Csv { delimiter: b',' },
-            "tsv" => Format::Csv { delimiter: b'\t' },
+            "csv" | "tsv" => Format::Csv {
+                delimiter: match delimiter {
+                    Some(given) => delimiter_byte(given)?,
+                    None if extension == "tsv" => b'\t',
+                    None => detect_delimiter(path)?,
+                },
+            },
             "parquet" | "pq" => Format::Parquet,
             _ => return Err(Error::UnknownFileType { path: shown }),
         };
@@ -107,26 +116,17 @@ impl Table {
     }
 
     fn open_file(&self) -> Result<File> {
-        File::open(&self.path).map_err(|source| Error::Open {
-            path: self.path.clone(),
-            source,
-        })
+        open_file(Path::new(&self.path))
     }
 
     fn read_error(&self, error: impl std::fmt::Display) -> Error {
-        Error::Read {
-            path: self.path.clone(),
-            message: error.to_string(),
-        }
+        read_error(Path::new(&self.path), error)
     }
 
     // --- CSV ---
 
     fn csv_reader(&self, delimiter: u8) -> Result<csv::Reader<File>> {
-        Ok(csv::ReaderBuilder::new()
-            .delimiter(delimiter)
-            .buffer_capacity(1 << 18)
-            .from_reader(self.open_file()?))
+        csv_reader(Path::new(&self.path), delimiter)
     }
 
     fn csv_columns(&self, delimiter: u8) -> Result<Vec<Column>> {
@@ -248,6 +248,67 @@ impl Table {
             .map(|&c| self.columns[c].column_type.unwrap_or(ColumnType::Text))
             .collect())
     }
+}
+
+fn open_file(path: &Path) -> Result<File> {
+    File::open(path).map_err(|source| Error::Open {
+        path: path.display().to_string(),
+        source,
+    })
+}
+
+fn read_error(path: &Path, error: impl std::fmt::Display) -> Error {
+    Error::Read {
+        path: path.display().to_string(),
+        message: error.to_string(),
+    }
+}
+
+// --- Which character separates the columns of a CSV file ---
+
+fn csv_reader(path: &Path, delimiter: u8) -> Result<csv::Reader<File>> {
+    Ok(csv::ReaderBuilder::new()
+        .delimiter(delimiter)
+        .buffer_capacity(1 << 18)
+        .from_reader(open_file(path)?))
+}
+
+/// The CSV reader works with single bytes, and quotes and line ends already have a meaning.
+fn delimiter_byte(delimiter: char) -> Result<u8> {
+    match u8::try_from(delimiter) {
+        Ok(byte) if byte.is_ascii() && !matches!(byte, b'"' | b'\r' | b'\n') => Ok(byte),
+        _ => Err(Error::BadDelimiter { delimiter }),
+    }
+}
+
+/// Decides between comma and semicolon. A wrong guess would compare the wrong columns, so a file
+/// that allows both is an error, not a guess.
+///
+/// Usually the header holds only one of the two. If it holds both, as in `id;price, net`, the rows
+/// decide: with the right character, every row has as many fields as the header.
+fn detect_delimiter(path: &Path) -> Result<u8> {
+    let (commas, commas_fit) = try_delimiter(path, b',')?;
+    let (semicolons, semicolons_fit) = try_delimiter(path, b';')?;
+    match (commas > 1, semicolons > 1) {
+        (_, false) => Ok(b','),
+        (false, true) => Ok(b';'),
+        (true, true) => match (commas_fit, semicolons_fit) {
+            (true, false) => Ok(b','),
+            (false, true) => Ok(b';'),
+            _ => Err(Error::UnclearDelimiter {
+                path: path.display().to_string(),
+            }),
+        },
+    }
+}
+
+/// The number of columns in the header, and whether the first rows have the same number.
+fn try_delimiter(path: &Path, delimiter: u8) -> Result<(usize, bool)> {
+    let mut reader = csv_reader(path, delimiter)?;
+    let columns = reader.headers().map_err(|e| read_error(path, e))?.len();
+    // The reader itself reports a row with a different number of fields as an error.
+    let all_fit = reader.records().take(ROWS_TO_CHECK).all(|row| row.is_ok());
+    Ok((columns, all_fit))
 }
 
 /// Maps the many Arrow types to the few this tool works with. The first part is the Arrow type

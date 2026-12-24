@@ -28,13 +28,16 @@ use crate::value::Value;
 /// Rules are suggested from at most this many changes per column.
 const SAMPLE_SIZE: usize = 2_000;
 
-/// Settings that do not change what counts as a difference.
+/// Settings of a comparison. None of them changes what counts as a difference.
 #[derive(Debug, Clone)]
 pub struct Options {
     /// How many example rows to keep of each kind.
     pub examples: usize,
     /// Memory for the rows being compared, in megabytes. A guideline, not an exact limit.
     pub memory_mb: u64,
+    /// The character between the columns of the CSV files. `None`: comma or semicolon, found out for each
+    /// file, and tab for .tsv.
+    pub delimiter: Option<char>,
 }
 
 impl Default for Options {
@@ -42,14 +45,15 @@ impl Default for Options {
         Options {
             examples: 5,
             memory_mb: 1024,
+            delimiter: None,
         }
     }
 }
 
 /// Compares two CSV or Parquet files. Rows are matched by the `key` columns.
 pub fn compare(old: &Path, new: &Path, key: &[String], options: &Options) -> Result<Report> {
-    let old = Table::open(old)?;
-    let new = Table::open(new)?;
+    let old = Table::open(old, options.delimiter)?;
+    let new = Table::open(new, options.delimiter)?;
     let layout = Layout::new(&old, &new, key)?;
 
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
