@@ -186,6 +186,172 @@ Written on 2026-12-24, before residiff saw the files.
   hand against the raw values.
 - The result is published as it is. No rule and no limit is changed after it.
 
+## Version 0.2.0: two new rules and decimal commas
+
+Written on 2026-12-24, before any code for it. Everything above stays as it is. After this round the project is finished,
+whatever the result.
+
+"Row" below means a row whose key appears exactly once in both files. A cell with nothing in it is missing.
+A value is what residiff compares: 1.50 and 1.5 are one value.
+
+**Chance.** Both rules use one measure of how unlikely a coincidence is. If something holds in `hits` of `rows` rows, and
+would hold in a share `c` of them by chance, then with `r = hits / rows`
+
+`strength = rows * (r * ln(r / c) + (1 - r) * ln((1 - r) / (1 - c)))`
+
+(terms with r = 1 are 0, and c = 0 gives infinity). The chance of seeing this many hits is at most `e^-strength`. The
+strength must be at least 10, which is less than 1 in 20,000. If r is not larger than c, the strength is 0.
+
+### Rule `value_replaced`: one value replaced everywhere
+
+A → B, two different values, both not missing. `n` is the number of rows with A in the old file, `h` how many of them
+have B in the new file.
+
+It is an **explanation** if all of these hold:
+
+- `h = n`: no row kept A, and none got a third value.
+- `h >= 20`.
+- Strength of `h` hits in `n` rows is at least 10, where `c` is the share of changed cells among all rows of the column
+  whose old value is not A (0 if there is no such row). In a column where nearly everything changes, it means nothing that A
+  is gone.
+- At least 20 of the `h` rows are not explained by another rule. The other rules go first. One exception: if `value_mapping`
+  was chosen and all its pairs other than A → B fit fewer than 20 rows together, `value_replaced` takes its place.
+
+It does not have to cover 80% of the column's changes. The other changes stay unexplained. A column can have up to 5 such
+explanations. Candidates are the 5 most frequent pairs (old, new) in the sample of at most 2,000 changes.
+
+The report says how many rows had A, and that none kept it. Params: `{"old": "A", "new": "B"}`, both as text.
+
+It is a **partial pattern** if the column has no explanation, `h < n` but `h >= 0.9 * n`, `h >= 20`, `h` is at least 30% of the
+column's changes, and the strength is at least 10. Below 90% it is not mentioned at all.
+
+### Rule `copied_column`: the new value was copied from another column
+
+A changed cell in column C is a copy from column S if S holds the same value in both files in that row, this value is not
+missing, and it is the new value of C. C and S must have the same type. Key columns are never S.
+
+- It competes with the older rules under the same conditions: at least 20 rows, at least 80% of the column's changes alone
+  or together with one other rule, and rules that fit equally well are shown together.
+- In addition, the copied values must include at least 10 different ones.
+- In addition, strength of `h` copies in all changed cells of C is at least 10. Here `c` is the sum over all values v of
+  (share of v among the new values of C) * (share of v among the values of S), in a sample of at most 2,000 changed rows.
+- Unchanged rows in which S is not missing and differs from C are shown as "rows it applies to that did not change".
+- Candidates are up to 3 columns S per column C, those with most copies, if they fit at least 5% of the changes.
+- Below 80% it can be a partial pattern under the existing conditions (30%), and the two additional ones hold as well.
+
+Params: `{"from": "S"}`.
+
+### Decimal commas in CSV files
+
+A **comma number** is an optional minus, a whole part without a leading zero (0 alone is fine), a comma and at least one
+digit, at most 36 digits in total. It is **clear** if the comma cannot be a thousands separator: the whole part is 0 or has more than
+3 digits, or there are not exactly 3 digits after the comma. `2,50`, `0,125` and `1234,567` are clear, `1,234` is not.
+
+Each column of each CSV file gets one of three answers. Missing cells and words for missing values such as `N/A` are ignored.
+
+- **yes**: every cell is a comma number or an integer, at least 3 are comma numbers, and of the comma numbers at least 3 and at
+  least 10% are clear. The column is read as numbers.
+- **unclear**: not "yes", but at least 90% of the cells are comma numbers or integers, and at least 3 are comma numbers.
+  The column stays text, and the report says so.
+- **no**: everything else. As in version 0.1.0, without a word.
+
+Thousands separators are not supported: `1.234,50` is text. Key columns are not touched. The report lists every column
+with "yes" or "unclear" in at least one file, in JSON as `schema.decimal_commas`:
+`[{"column": "price", "old": "yes", "new": "no"}]`. If `2.50` became `2,50`, the values are equal, so this list
+is the only place that shows it.
+
+### Generated data
+
+Command: `python bench/hidden_v2/generate.py --seed N --out DIR`. Output, table size, keys, file types and shuffling are as in
+"Generator command" above, but there is no `--group`. The generator is written from this file in a separate session. Its author reads no file in
+`crates/`, `bench/hidden/`, `bench/dev/` and `bench/results/`. The author of the rules does not open it before the freeze.
+
+**250 instances of `value_replaced`.** Text codes, words, integers and dates. B is new in about half of the columns and already
+exists in the old file in the others. No other value of the column is replaced as a whole.
+
+| case | instances | definition |
+|---|---|---|
+| `easy` | 130 | 60 to 1,500 rows have A, all get B, nothing else changes |
+| `few_rows` | 30 | 25 to 40 rows have A |
+| `other_changes` | 50 | also, 10 rows to 40% of the rows without A change at random |
+| `missing_values` | 20 | 10 to 40% missing on both sides, and 1 to 3% of the rows without A become missing or stop being missing |
+| `lookalike` | 20 | B is A in upper or lower case, without accents, or without spaces at the edges |
+
+**250 instances of `copied_column`.** Text, integers, numbers with decimals and dates. S has at least 50 different values in the affected rows.
+In half of the instances C was missing before, in the others it had another value.
+
+| case | instances | definition |
+|---|---|---|
+| `easy` | 130 | 60 to 1,500 rows, all changes are copies |
+| `few_rows` | 30 | 25 to 60 rows |
+| `partial` | 30 | only 10 to 60% of the rows in which the rule could apply |
+| `other_changes` | 40 | 5 to 15% of the changes are something else at random |
+| `lookalike` | 20 | a second column of the same type also fits. In 10 (`separable: false`) it is equal to S in every affected row, in 10 (`separable: true`) it differs in 10 to 30% of them |
+
+**Columns that must not be explained:**
+
+- `near_miss`, 100: as `value_replaced`, but 1 to 10 of the rows with A keep it or get a third value.
+- `chance_copy`, 100: C changes at random, and equals a column S by chance in at least 30% of the changes, because both have few
+  different values (2 to 8). In at least 30 of them one value is so common that it is more than 80%.
+- `noise`, 2,000: 500 each of numbers, timestamps, text, and small integers or codes, changed at random as described for the noise
+  columns above. At least 100 have only two different codes, in at least 100 one value holds 50 to 95% of the rows, and
+  in at least 200 every row changes.
+
+**350 columns for decimal commas**, in CSV files only. Their label has one more field, `"decimal_comma": {"old": "yes", "new": "no"}`:
+
+- `comma_clear`, 200: in 100 both files use commas, and in 50 of these every number is multiplied by -1 in the new file
+  (planted `sign_flip`). In the other 100 only one of the files uses commas and all numbers are the same, so no change may be reported.
+  1, 2, 4 or mixed decimals; if 3, at least 20% of the values are below 1 or from 1,000 on. Some have integers, missing cells or `N/A`.
+- `comma_unclear`, 75: every comma number has 1 to 3 digits, the first not 0, and then exactly 3 decimals.
+- `comma_no`, 75: lists such as `4,17,3` (at least 20% of the cells with two or more commas), numbers with a unit, `2.50` and `2,50` mixed in
+  one column, dates such as `12,05,2026`. At least 20% of the cells do not fit the format.
+
+Label file as above, one entry per value column, `case` as named here. Every other column is `unchanged`.
+
+### Limits
+
+Scoring as above. Ambiguous answers are never correct.
+
+| | limit |
+|---|---|
+| `value_replaced`, `copied_column`: precision, recall, each | at least 95%, at least 90% |
+| decimal commas, recall: `comma_clear` columns with the right answer for both files and the right changes | at least 90% |
+| decimal commas, precision: columns with a "yes" that are labelled so | at least 95% |
+| `comma_unclear` columns reported as unclear | at least 90% |
+| noise columns with an explanation, from any rule | at most 1% |
+| noise columns with a partial pattern, from any rule | at most 1% |
+| `near_miss` and `chance_copy` columns with an explanation, each | at most 1 of 100 |
+
+**Freeze and rounds.** The code is frozen in a commit, and the seed is the first 8 hex digits of its hash. One round, plus at most one round after
+fixing bugs, with a new seed. A bug is code that does not do what this section says; limits do not change. A
+rule that still fails a limit is removed. Every round is published.
+
+### Results from before
+
+All 1,145 file pairs of the three hidden rounds and the 383 pairs of the test of partial patterns are compared with version 0.1.0. A result may
+differ only where a new rule explains something or is shown as a partial pattern, or where a decimal comma was read. Every difference is
+listed in `bench/results/`.
+
+`airports.csv` and `stations.csv` are run again as **known data**: these rules were designed after seeing them, so the new
+numbers prove nothing.
+
+### Two new real tables
+
+Chosen on 2026-12-24 by name, licence and dates only. Nobody has looked at the changes. For both: the newest version, and the newest one at
+least 90 days older. If fewer than 100 rows changed, the newest one at least 365 days older instead.
+
+| | genes | research organisations |
+|---|---|---|
+| source | HUGO Gene Nomenclature Committee, [archive](https://www.genenames.org/download/archive/), quarterly complete set, TSV | [Research Organization Registry](https://doi.org/10.5281/zenodo.6347574), data dump, the CSV file in it |
+| licence | CC0 | CC0 |
+| key | `hgnc_id` | `id` |
+| old | 2026-07-07 | v2.12, 2026-08-25 |
+| new | 2026-10-06 | v2.17, 2026-12-14 |
+
+They are run once, after the last round, with the frozen program. The counts are compared with a separate script. 50 explained rows per
+table, chosen at random, or all if there are fewer, are checked by hand against the raw values. The results are published as they are, and nothing is
+changed afterwards.
+
 ## Known limits of this test
 
 Synthetic data, one table size, no case where two causes hit the same cell, no
