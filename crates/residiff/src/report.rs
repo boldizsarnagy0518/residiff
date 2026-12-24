@@ -84,6 +84,9 @@ pub struct Explanation {
     pub coverage: f64,
     /// Rows that should have changed under the first reading but did not.
     pub not_changed: u64,
+    /// Only for `value_replaced`: rows that had the replaced value in the old file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rows_with_old_value: Option<u64>,
     pub examples: Vec<RowExample>,
     pub counterexamples: Vec<RowExample>,
 }
@@ -98,6 +101,9 @@ pub struct PartialPattern {
     pub share: f64,
     /// Rows that should have changed under the first reading but did not.
     pub not_changed: u64,
+    /// Only for `value_replaced`: rows that had the replaced value in the old file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rows_with_old_value: Option<u64>,
     pub examples: Vec<RowExample>,
 }
 
@@ -285,7 +291,15 @@ impl Report {
                     number(column.changed),
                     readings.join(", or: "),
                 )?;
-                if pattern.not_changed > 0 {
+                if let Some(rows) = pattern.rows_with_old_value {
+                    writeln!(
+                        out,
+                        "    but of {} with the old value, {} kept it and {} changed to something else",
+                        count(rows, "row"),
+                        number(pattern.not_changed),
+                        number(rows - pattern.fits - pattern.not_changed)
+                    )?;
+                } else if pattern.not_changed > 0 {
                     writeln!(
                         out,
                         "    but {} of {} rows it applies to did not change",
@@ -355,7 +369,13 @@ fn write_explanation(
         count(column.changed, "change"),
         percent(explanation.coverage),
     )?;
-    if explanation.not_changed > 0 {
+    if let Some(rows) = explanation.rows_with_old_value {
+        writeln!(
+            out,
+            "    all {} with the old value changed to the new one, none kept it",
+            count(rows, "row")
+        )?;
+    } else if explanation.not_changed > 0 {
         writeln!(
             out,
             "    but {} of {} rows it applies to did not change",

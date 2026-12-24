@@ -6,6 +6,7 @@
 //! 2. Every suggestion is then tested on every row of both files through the [`Rule`] trait.
 //!    [`crate::choose`] decides from those counts what is reported.
 
+pub mod copied_column;
 mod day_month_swap;
 mod float32_cast;
 mod null_equivalent;
@@ -17,6 +18,7 @@ mod time_shift;
 mod truncation;
 mod unicode;
 mod value_mapping;
+mod value_replaced;
 mod whitespace_case;
 mod wrong_encoding;
 
@@ -64,14 +66,41 @@ pub trait Rule: Send + Sync {
         MIN_DISTINCT
     }
 
+    /// True if a different change means a different new value, whatever the old one was.
+    fn counts_new_values(&self) -> bool {
+        false
+    }
+
     /// An extra cost when rules compete, for rules that can adapt to almost anything.
     fn cost(&self) -> f64 {
         0.0
+    }
+
+    /// The share of the changes that the rule would fit by chance, if that is more than almost none.
+    fn chance(&self) -> f64 {
+        0.0
+    }
+
+    /// The old value, for the rule about one value that was replaced everywhere.
+    fn replaced_value(&self) -> Option<&Value> {
+        None
+    }
+
+    /// Another column that the rule has to read.
+    fn source_column(&self) -> Option<usize> {
+        None
     }
 }
 
 /// An old and a new value that differ.
 pub type Change = (Value, Value);
+
+/// A change in the sample of one column.
+pub struct Sampled {
+    pub change: Change,
+    /// Columns from which the new value may have been copied, see [`copied_column::sources`].
+    pub sources: Vec<usize>,
+}
 
 /// The file whose values look like the result of a rule. A rule such as rounding has a direction: either
 /// the new values are rounded, or the old ones were and the new file has more digits.
@@ -102,7 +131,8 @@ impl Side {
     }
 }
 
-/// All rules worth testing that need only one column. See also [`swapped_columns::propose`].
+/// All rules worth testing that need only one column. The others are in [`swapped_columns`] and
+/// [`copied_column`].
 pub fn propose(column_type: ColumnType, changes: &[Change]) -> Vec<Box<dyn Rule>> {
     let mut rules: Vec<Box<dyn Rule>> = Vec::new();
     match column_type {
@@ -133,6 +163,7 @@ pub fn propose(column_type: ColumnType, changes: &[Change]) -> Vec<Box<dyn Rule>
         rules.extend(value_mapping::propose(changes));
     }
     rules.extend(null_equivalent::propose(changes));
+    rules.extend(value_replaced::propose(changes));
     rules
 }
 

@@ -15,7 +15,7 @@ use std::path::Path;
 use xxhash_rust::xxh3::{xxh3_64, xxh3_64_with_seed};
 
 use crate::choose::{
-    MAX_RULES, MIN_DISTINCT, Needs, TestCounts, Tied, bit, choose, partial_patterns,
+    MAX_RULES, Needs, TestCounts, Tied, add_replaced_values, bit, choose, partial_patterns,
 };
 use crate::error::{Error, Result};
 use crate::input::Table;
@@ -25,7 +25,8 @@ use crate::report::{
     CellChange, ColumnReport, CommaColumn, Explanation, FORMAT_VERSION, PartialPattern, Reading,
     RepeatedKeys, Report, RowCounts, RowExample, SchemaReport, TypeChange, cell_text,
 };
-use crate::rules::{Change, Rule, propose, swapped_columns};
+use crate::rules::copied_column::{self, Agreement, CopiedColumn, Suspect};
+use crate::rules::{Change, Rule, Sampled, propose, swapped_columns};
 use crate::value::{DecimalComma, Value};
 
 /// Rules are suggested from at most this many changes per column.
@@ -75,13 +76,14 @@ pub fn compare(old: &Path, new: &Path, key: &[String], options: &Options) -> Res
     }
 
     // Suggest rules, then test them in the second pass. Columns without suggestions are skipped.
-    let rules = suggest_rules(&layout.names, &partitions, &counts);
+    let rules = suggest_rules(&layout.names, &partitions, threads, &counts)?;
     let chosen = choose_rules(&partitions, threads, &rules)?;
 
     // Third pass: which rows remain unexplained?
     let mut findings = Findings::new(&rules, &chosen, options.examples);
     if counts.changed_rows > 0 {
-        let wanted: Vec<bool> = counts.changed.iter().map(|&changed| changed > 0).collect();
+        let changed = counts.changed.iter().map(|&changed| changed > 0).collect();
+        let wanted = with_sources(changed, &rules);
         for part in run(&partitions, threads, &wanted, || {
             Findings::new(&rules, &chosen, options.examples)
         })? {
@@ -273,7 +275,7 @@ struct Counts {
     /// Changes per column.
     changed: Vec<u64>,
     /// A random but repeatable sample of the changes per column: those with the smallest key hash.
-    samples: Vec<Smallest<u64, Change>>,
+    samples: Vec<Smallest<u64, Sampled>>,
 }
 
 impl Counts {
@@ -316,6 +318,11 @@ impl Counts {
     }
 }
 
+/// Decides which rows are in the samples: always the same ones, whatever the order of the rows.
+fn sample_hash(key: &[u8]) -> u64 {
+    xxh3_64_with_seed(key, 1)
+}
+
 impl Pass for Counts {
     fn only_in_old(&mut self, key: &[u8]) {
         self.removed += 1;
@@ -341,13 +348,16 @@ impl Pass for Counts {
         if identical {
             return;
         }
-        let hash = xxh3_64_with_seed(key, 1);
+        let hash = sample_hash(key);
         let mut row_changed = false;
         for (column, (a, b)) in old.iter().zip(new).enumerate() {
             if !a.same_as(b) {
                 row_changed = true;
                 self.changed[column] += 1;
-                self.samples[column].offer(hash, || (a.clone(), b.clone()));
+                self.samples[column].offer(hash, || Sampled {
+                    change: (a.clone(), b.clone()),
+                    sources: copied_column::sources(column, old, new),
+                });
             }
         }
         self.changed_rows += u64::from(row_changed);
@@ -360,25 +370,91 @@ impl Pass for Counts {
 fn suggest_rules(
     names: &[String],
     partitions: &Partitions,
+    threads: usize,
     counts: &Counts,
-) -> Vec<Vec<Box<dyn Rule>>> {
+) -> Result<Vec<Vec<Box<dyn Rule>>>> {
     let mut rules: Vec<Vec<Box<dyn Rule>>> = partitions
         .types
         .iter()
         .zip(&counts.samples)
         .map(|(column_type, sample)| {
-            let changes: Vec<Change> = sample.items.values().cloned().collect();
-            propose(*column_type, &changes)
+            let changes = sample.items.values().map(|sampled| sampled.change.clone());
+            propose(*column_type, &changes.collect::<Vec<Change>>())
         })
         .collect();
     let samples: Vec<_> = counts.samples.iter().map(|sample| &sample.items).collect();
     for (column, rule) in swapped_columns::propose(names, &partitions.types, &samples) {
         rules[column].push(rule);
     }
+    let suspects = copied_column::suspects(&partitions.types, &samples);
+    let agreements = count_agreements(partitions, threads, &samples, &suspects)?;
+    for (suspect, agreement) in suspects.iter().zip(&agreements) {
+        let source = suspect.source;
+        let rule = CopiedColumn::new(source, &names[source], agreement);
+        rules[suspect.column].push(Box::new(rule));
+    }
     for rules in &mut rules {
         rules.truncate(MAX_RULES);
     }
-    rules
+    Ok(rules)
+}
+
+/// An extra pass, needed only if some values look like copies from another column: how often would the
+/// two columns agree by chance? The answer comes from the rows in the sample of the changed column.
+fn count_agreements(
+    partitions: &Partitions,
+    threads: usize,
+    samples: &[&BTreeMap<u64, Sampled>],
+    suspects: &[Suspect],
+) -> Result<Vec<Agreement>> {
+    let new_counts = || AgreementCounts {
+        samples,
+        suspects,
+        agreements: suspects.iter().map(|_| Agreement::default()).collect(),
+    };
+    let mut total = new_counts();
+    if !suspects.is_empty() {
+        let mut wanted = vec![false; samples.len()];
+        for suspect in suspects {
+            wanted[suspect.column] = true;
+            wanted[suspect.source] = true;
+        }
+        for part in run(partitions, threads, &wanted, new_counts)? {
+            for (mine, theirs) in total.agreements.iter_mut().zip(part.agreements) {
+                mine.merge(theirs);
+            }
+        }
+    }
+    Ok(total.agreements)
+}
+
+struct AgreementCounts<'a> {
+    samples: &'a [&'a BTreeMap<u64, Sampled>],
+    suspects: &'a [Suspect],
+    /// One per suspect.
+    agreements: Vec<Agreement>,
+}
+
+impl Pass for AgreementCounts<'_> {
+    fn matched(&mut self, key: &[u8], _old: &[Value], new: &[Value], identical: bool) {
+        if identical {
+            return;
+        }
+        let hash = sample_hash(key);
+        for (suspect, agreement) in self.suspects.iter().zip(&mut self.agreements) {
+            if self.samples[suspect.column].contains_key(&hash) {
+                agreement.add(&new[suspect.column], &new[suspect.source]);
+            }
+        }
+    }
+}
+
+/// Adds the columns that some rule has to read in another column's place.
+fn with_sources(mut wanted: Vec<bool>, rules: &[Vec<Box<dyn Rule>>]) -> Vec<bool> {
+    for source in rules.iter().flatten().filter_map(|r| r.source_column()) {
+        wanted[source] = true;
+    }
+    wanted
 }
 
 /// The decision for one column. Partial patterns are looked for only if there is no explanation.
@@ -386,6 +462,8 @@ fn suggest_rules(
 struct Choice {
     explanations: Vec<Tied>,
     partial: Vec<Tied>,
+    /// For each rule about one value: how many rows had this value in the old file.
+    rows_with_value: Vec<Option<u64>>,
 }
 
 /// Tests all suggested rules on every row and chooses the best for each column.
@@ -398,6 +476,7 @@ fn choose_rules(
     if !wanted.contains(&true) {
         return Ok(vec![Choice::default(); rules.len()]);
     }
+    let wanted = with_sources(wanted, rules);
     let new_tests = || RuleTests {
         rules,
         counts: rules.iter().map(|r| TestCounts::new(r.len())).collect(),
@@ -418,17 +497,26 @@ fn choose_rules(
                 .map(|rule| Needs {
                     distinct: rule.min_distinct(),
                     cost: rule.cost(),
+                    chance: rule.chance(),
+                    one_value: rule.replaced_value().is_some(),
                 })
                 .collect();
-            let explanations = choose(counts, &needs);
+            let mut explanations = choose(counts, &needs);
+            add_replaced_values(counts, &needs, &mut explanations);
             let partial = if explanations.is_empty() {
                 partial_patterns(counts, &needs)
             } else {
                 Vec::new()
             };
+            let rows_with_value = needs
+                .iter()
+                .enumerate()
+                .map(|(r, needs)| needs.one_value.then(|| counts.rows_with_value(r)))
+                .collect();
             Choice {
                 explanations,
                 partial,
+                rows_with_value,
             }
         })
         .collect())
@@ -461,13 +549,18 @@ impl Pass for RuleTests<'_> {
                 continue;
             }
             for (i, rule) in rules.iter().enumerate() {
+                if rule.replaced_value().is_some_and(|value| value.same_as(a)) {
+                    counts.changed_with_value[i] += 1;
+                }
                 if !rule.explains_in_row(column, old, new) {
                     continue;
                 }
                 set |= bit(i);
-                if counts.distinct[i].len() < MIN_DISTINCT {
+                if counts.distinct[i].len() < rule.min_distinct() {
                     self.buffer.clear();
-                    encode(a, &mut self.buffer);
+                    if !rule.counts_new_values() {
+                        encode(a, &mut self.buffer);
+                    }
                     encode(b, &mut self.buffer);
                     counts.distinct[i].insert(xxh3_64(&self.buffer));
                 }
@@ -655,6 +748,7 @@ fn build_report(
                 .map(|(key, change)| row_example(key, vec![(column, change)]))
                 .collect()
         };
+        let rows_with_value = |tied: &Tied| findings.chosen[column].rows_with_value[tied[0]];
         let partial_patterns = findings.chosen[column]
             .partial
             .iter()
@@ -664,6 +758,7 @@ fn build_report(
                 fits: evidence.fits,
                 share: evidence.fits as f64 / changed as f64,
                 not_changed: evidence.not_changed,
+                rows_with_old_value: rows_with_value(tied),
                 examples: to_examples(evidence.examples),
             })
             .collect();
@@ -676,6 +771,7 @@ fn build_report(
                 explained: evidence.fits,
                 coverage: evidence.fits as f64 / changed as f64,
                 not_changed: evidence.not_changed,
+                rows_with_old_value: rows_with_value(tied),
                 examples: to_examples(evidence.examples),
                 counterexamples: to_examples(evidence.counterexamples),
             })

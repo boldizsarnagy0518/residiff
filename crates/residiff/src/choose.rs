@@ -26,12 +26,20 @@ const TIE: f64 = 3.0;
 /// A partial pattern must fit at least this share of the column's changes. See bench/SPEC.md for how
 /// this limit was tested.
 pub const PARTIAL_SHARE: f64 = 0.3;
+/// How unlikely a coincidence must be, see [`strength`]. 10 is less than 1 in 20,000.
+const MIN_STRENGTH: f64 = 10.0;
+/// If fewer than this share of the rows with a value got the same new one, that is not worth a mention.
+const NEARLY_REPLACED: f64 = 0.9;
 
 /// What a rule has to bring and what it costs, see the methods with these names in [`crate::rules::Rule`].
 #[derive(Clone, Copy)]
 pub struct Needs {
     pub distinct: usize,
     pub cost: f64,
+    pub chance: f64,
+    /// True for the rule about one value that was replaced everywhere. It cannot show different changes,
+    /// so it does not compete with the others. See [`add_replaced_values`].
+    pub one_value: bool,
 }
 
 /// A set of rules, one bit per rule.
@@ -45,14 +53,17 @@ pub struct TestCounts {
     pub changed: HashMap<RuleSet, u64>,
     /// Unchanged rows, by the set of rules that expected a change.
     pub unchanged: HashMap<RuleSet, u64>,
-    /// Hashes of different changes that each rule explains, up to [`MIN_DISTINCT`].
+    /// Hashes of different changes that each rule explains, no more than the rule needs.
     pub distinct: Vec<HashSet<u64>>,
+    /// Only for the rule about one value: changed rows that had this value, whatever the new one is.
+    pub changed_with_value: Vec<u64>,
 }
 
 impl TestCounts {
     pub fn new(rules: usize) -> Self {
         TestCounts {
             distinct: vec![HashSet::new(); rules],
+            changed_with_value: vec![0; rules],
             ..TestCounts::default()
         }
     }
@@ -67,6 +78,13 @@ impl TestCounts {
         for (mine, theirs) in self.distinct.iter_mut().zip(other.distinct) {
             mine.extend(theirs);
         }
+        for (mine, theirs) in self
+            .changed_with_value
+            .iter_mut()
+            .zip(other.changed_with_value)
+        {
+            *mine += theirs;
+        }
     }
 
     /// Changed rows explained by at least one rule in `rules`.
@@ -78,6 +96,47 @@ impl TestCounts {
     pub fn unchanged_against(&self, rule: usize) -> u64 {
         sum_where(&self.unchanged, |set| set & bit(rule) != 0)
     }
+
+    /// Only for the rule about one value: all rows that had this value in the old file.
+    pub fn rows_with_value(&self, rule: usize) -> u64 {
+        self.changed_with_value[rule] + self.unchanged_against(rule)
+    }
+
+    /// Does the rule fit too many changes for a coincidence?
+    fn beats_chance(&self, rule: usize, needs: &Needs) -> bool {
+        let changed = self.changed.values().sum();
+        strength(self.explained_by(bit(rule)), changed, needs.chance) >= MIN_STRENGTH
+    }
+
+    /// The same question for the rule about one value. In a column where nearly every value changed, it
+    /// means nothing that this one is gone. So the other rows show how likely a change is.
+    fn replacement_beats_chance(&self, rule: usize) -> bool {
+        let rows = self.rows_with_value(rule);
+        let changed: u64 = self.changed.values().sum();
+        let unchanged: u64 = self.unchanged.values().sum();
+        let other_rows = changed + unchanged - rows;
+        let other_changed = changed - self.changed_with_value[rule];
+        let chance = other_changed as f64 / other_rows.max(1) as f64;
+        strength(self.explained_by(bit(rule)), rows, chance) >= MIN_STRENGTH
+    }
+}
+
+/// How surprising it is that something holds in `hits` of `rows` rows, if it would hold in the share
+/// `chance` of them by accident. The probability of that is at most e^-strength (Chernoff bound).
+fn strength(hits: u64, rows: u64, chance: f64) -> f64 {
+    let share = hits as f64 / rows.max(1) as f64;
+    if share <= chance {
+        return 0.0;
+    }
+    // 0 * ln(0) counts as 0. If `chance` is 0, the first part is infinite, as it should be.
+    let part = |share: f64, expected: f64| {
+        if share == 0.0 {
+            0.0
+        } else {
+            share * (share / expected).ln()
+        }
+    };
+    rows as f64 * (part(share, chance) + part(1.0 - share, 1.0 - chance))
 }
 
 fn sum_where(counts: &HashMap<RuleSet, u64>, accept: impl Fn(RuleSet) -> bool) -> u64 {
@@ -99,8 +158,10 @@ pub type Tied = Vec<usize>;
 pub fn choose(counts: &TestCounts, needs: &[Needs]) -> Vec<Tied> {
     let total: u64 = counts.changed.values().sum();
     let eligible: Vec<usize> = (0..needs.len())
+        .filter(|&r| !needs[r].one_value)
         .filter(|&r| counts.explained_by(bit(r)) >= MIN_ROWS)
         .filter(|&r| counts.distinct[r].len() >= needs[r].distinct)
+        .filter(|&r| counts.beats_chance(r, &needs[r]))
         .collect();
 
     // Every single rule and every pair of rules is compared. With at most 64 rules, that is cheap.
@@ -152,6 +213,50 @@ pub fn choose(counts: &TestCounts, needs: &[Needs]) -> Vec<Tied> {
     explanations
 }
 
+/// Adds values that were replaced everywhere to what [`choose`] found. Not a single row may have kept the
+/// value or got a third one. In return, such an explanation does not have to cover most of the changes.
+pub fn add_replaced_values(counts: &TestCounts, needs: &[Needs], explanations: &mut Vec<Tied>) {
+    let mut replaced: Vec<usize> = (0..needs.len())
+        .filter(|&r| needs[r].one_value)
+        .filter(|&r| counts.explained_by(bit(r)) == counts.rows_with_value(r))
+        .filter(|&r| counts.replacement_beats_chance(r))
+        .collect();
+
+    // The rule with a cost is a list of renamed codes. If only one of its pairs matters, then the simpler
+    // statement about this one value takes its place.
+    let without_rule = |codes: usize, r: usize| {
+        sum_where(&counts.changed, |set| {
+            set & bit(codes) != 0 && set & bit(r) == 0
+        })
+    };
+    explanations.retain(|tied| {
+        let is_codes = tied.len() == 1 && needs[tied[0]].cost > 0.0;
+        !(is_codes
+            && replaced
+                .iter()
+                .any(|&r| without_rule(tied[0], r) < MIN_ROWS))
+    });
+
+    let others = explanations.iter().fold(0, |set, tied| set | bit(tied[0]));
+    replaced.retain(|&r| {
+        let own = sum_where(&counts.changed, |set| {
+            set & bit(r) != 0 && set & others == 0
+        });
+        own >= MIN_ROWS
+    });
+    replaced.sort_by_key(|&r| std::cmp::Reverse(counts.explained_by(bit(r))));
+    explanations.extend(replaced.into_iter().map(|r| vec![r]));
+}
+
+/// True if a value was replaced nearly everywhere, but not everywhere.
+fn nearly_replaced(counts: &TestCounts, rule: usize) -> bool {
+    let rows = counts.rows_with_value(rule);
+    let hits = counts.explained_by(bit(rule));
+    hits < rows
+        && hits as f64 >= NEARLY_REPLACED * rows as f64
+        && counts.replacement_beats_chance(rule)
+}
+
 /// Rules that fit only a part of the changes, the most frequent first. Meant for columns for which
 /// [`choose`] found nothing: a partial pattern is a hint for the reader and explains no row.
 ///
@@ -169,8 +274,14 @@ pub fn partial_patterns(counts: &TestCounts, needs: &[Needs]) -> Vec<Tied> {
             })
         };
         let next = (0..needs.len())
-            .filter(|&r| needs[r].cost == 0.0)
-            .filter(|&r| counts.distinct[r].len() >= needs[r].distinct)
+            .filter(|&r| {
+                if needs[r].one_value {
+                    return nearly_replaced(counts, r);
+                }
+                needs[r].cost == 0.0
+                    && counts.distinct[r].len() >= needs[r].distinct
+                    && counts.beats_chance(r, &needs[r])
+            })
             .map(|r| (new_changes(r), r))
             .filter(|&(n, _)| n >= MIN_ROWS && n as f64 >= PARTIAL_SHARE * total as f64)
             // Most changes first, then fewest unchanged rows against it, then the order of the rules.
@@ -254,29 +365,30 @@ mod tests {
             changed: changed.iter().copied().collect(),
             unchanged: unchanged.iter().copied().collect(),
             distinct: vec![(0..MIN_DISTINCT as u64).collect(); 3],
+            changed_with_value: vec![0; 3],
         }
     }
 
+    /// What most rules need.
+    const USUAL: Needs = Needs {
+        distinct: MIN_DISTINCT,
+        cost: 0.0,
+        chance: 0.0,
+        one_value: false,
+    };
+
     fn choose(counts: &TestCounts, rules: usize) -> Vec<Tied> {
-        let needs = Needs {
-            distinct: MIN_DISTINCT,
-            cost: 0.0,
-        };
-        super::choose(counts, &vec![needs; rules])
+        super::choose(counts, &vec![USUAL; rules])
     }
 
     #[test]
     fn a_costly_rule_loses_against_a_simple_one_that_fits_as_well() {
-        let simple = Needs {
-            distinct: MIN_DISTINCT,
-            cost: 0.0,
-        };
         let costly = Needs {
             cost: 50.0,
-            ..simple
+            ..USUAL
         };
         let c = counts(&[(0b11, 1000)], &[]);
-        assert_eq!(super::choose(&c, &[costly, simple]), vec![vec![1]]);
+        assert_eq!(super::choose(&c, &[costly, USUAL]), vec![vec![1]]);
     }
 
     #[test]
@@ -314,11 +426,7 @@ mod tests {
     }
 
     fn partial(counts: &TestCounts, rules: usize) -> Vec<Tied> {
-        let needs = Needs {
-            distinct: MIN_DISTINCT,
-            cost: 0.0,
-        };
-        partial_patterns(counts, &vec![needs; rules])
+        partial_patterns(counts, &vec![USUAL; rules])
     }
 
     #[test]
@@ -331,10 +439,7 @@ mod tests {
 
     #[test]
     fn a_costly_rule_is_never_a_partial_pattern() {
-        let costly = Needs {
-            distinct: MIN_DISTINCT,
-            cost: 1.0,
-        };
+        let costly = Needs { cost: 1.0, ..USUAL };
         let c = counts(&[(1, 700), (0, 300)], &[]);
         assert!(partial_patterns(&c, &[costly]).is_empty());
     }
@@ -365,5 +470,110 @@ mod tests {
     fn mostly_unexplained_means_no_explanation() {
         let c = counts(&[(0b1, 700), (0, 300)], &[]);
         assert!(choose(&c, 1).is_empty());
+    }
+
+    #[test]
+    fn strength_grows_with_rows_and_falls_with_chance() {
+        assert_eq!(strength(20, 20, 0.0), f64::INFINITY);
+        assert_eq!(strength(20, 20, 1.0), 0.0);
+        assert_eq!(strength(10, 100, 0.1), 0.0);
+        // Twenty heads in twenty throws of a coin: 1 in 2^20.
+        assert!((strength(20, 20, 0.5) - 20.0 * 2f64.ln()).abs() < 1e-9);
+        assert!((strength(90, 100, 0.5) - 36.8).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_fit_that_chance_explains_is_no_explanation() {
+        let c = counts(&[(1, 850), (0, 150)], &[]);
+        let by_chance = |chance| [Needs { chance, ..USUAL }];
+        assert_eq!(super::choose(&c, &by_chance(0.5)), [[0]]);
+        assert!(super::choose(&c, &by_chance(0.84)).is_empty());
+        let c = counts(&[(1, 400), (0, 600)], &[]);
+        assert_eq!(partial_patterns(&c, &by_chance(0.2)), [[0]]);
+        assert!(partial_patterns(&c, &by_chance(0.4)).is_empty());
+    }
+
+    /// Rule 0 is a list of renamed codes, rule 1 an ordinary rule, rule 2 is about one value.
+    fn with_one_value(counts: &TestCounts) -> Vec<Tied> {
+        let codes = Needs {
+            distinct: 2,
+            cost: 14.0,
+            ..USUAL
+        };
+        let one = Needs {
+            distinct: 1,
+            one_value: true,
+            ..USUAL
+        };
+        let needs = [codes, USUAL, one];
+        let mut explanations = super::choose(counts, &needs);
+        add_replaced_values(counts, &needs, &mut explanations);
+        explanations
+    }
+
+    /// `changed_with_value` rows had the value of rule 2 and changed.
+    fn one_value_counts(
+        changed: &[(RuleSet, u64)],
+        unchanged: &[(RuleSet, u64)],
+        changed_with_value: u64,
+    ) -> TestCounts {
+        TestCounts {
+            changed_with_value: vec![0, 0, changed_with_value],
+            ..counts(changed, unchanged)
+        }
+    }
+
+    #[test]
+    fn a_value_replaced_everywhere_needs_no_majority() {
+        let unchanged = [(0, 1000)];
+        let c = one_value_counts(&[(0b100, 20), (0, 200)], &unchanged, 20);
+        assert_eq!(with_one_value(&c), [[2]]);
+        let c = one_value_counts(&[(0b100, 19), (0, 200)], &unchanged, 19);
+        assert!(with_one_value(&c).is_empty());
+    }
+
+    #[test]
+    fn one_row_that_kept_the_value_makes_it_a_partial_pattern() {
+        let needs = [Needs {
+            distinct: 1,
+            one_value: true,
+            ..USUAL
+        }; 3];
+        // One row kept the value, or one got a third value.
+        for c in [
+            one_value_counts(&[(0b100, 90)], &[(0b100, 1), (0, 900)], 90),
+            one_value_counts(&[(0b100, 90), (0, 1)], &[(0, 900)], 91),
+        ] {
+            assert!(with_one_value(&c).is_empty());
+            assert_eq!(partial_patterns(&c, &needs), [[2]]);
+        }
+        let c = one_value_counts(&[(0b100, 89)], &[(0b100, 10), (0, 900)], 89);
+        assert!(partial_patterns(&c, &needs).is_empty());
+    }
+
+    #[test]
+    fn a_replaced_value_means_nothing_if_all_values_changed() {
+        let c = one_value_counts(&[(0b100, 100), (0, 900)], &[], 100);
+        assert!(with_one_value(&c).is_empty());
+        let c = one_value_counts(&[(0b100, 100), (0, 450)], &[(0, 450)], 100);
+        assert_eq!(with_one_value(&c), [[2]]);
+    }
+
+    #[test]
+    fn other_rules_go_before_a_replaced_value() {
+        let unchanged = [(0, 1000)];
+        let c = one_value_counts(&[(0b110, 500), (0b010, 500)], &unchanged, 500);
+        assert_eq!(with_one_value(&c), [[1]]);
+        let c = one_value_counts(&[(0b100, 100), (0b010, 500)], &unchanged, 100);
+        assert_eq!(with_one_value(&c), [[1], [2]]);
+    }
+
+    #[test]
+    fn a_list_of_codes_with_one_frequent_pair_is_one_replaced_value() {
+        let unchanged = [(0, 1000)];
+        let c = one_value_counts(&[(0b101, 500), (0b001, 19)], &unchanged, 500);
+        assert_eq!(with_one_value(&c), [[2]]);
+        let c = one_value_counts(&[(0b101, 500), (0b001, 20)], &unchanged, 500);
+        assert_eq!(with_one_value(&c), [[0]]);
     }
 }

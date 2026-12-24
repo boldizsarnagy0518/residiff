@@ -474,3 +474,59 @@ fn repeated_keys_with_decimal_commas_are_compared_as_numbers() {
     assert_eq!(report.repeated_keys.different, 0);
     assert!(report.is_equal(), "{}", report.to_text());
 }
+
+#[test]
+fn a_value_replaced_everywhere_is_reported_with_its_number_of_rows() {
+    let table = |kiev: &str, other: &str| {
+        let zone = |i: u32| match i {
+            0..40 => kiev.to_string(),
+            40..45 => format!("{other}{i}"),
+            _ => format!("Zone/{i}"),
+        };
+        let rows = (0..200).map(|i| format!("{i},{}\n", zone(i)));
+        format!("id,zone\n{}", rows.collect::<String>())
+    };
+    let report = diff_text(&table("Europe/Kiev", "a"), &table("Europe/Kyiv", "b"));
+    let column = &report.columns[0];
+    assert_eq!((column.changed, column.unexplained), (45, 5));
+    assert_eq!(column.explanations[0].rows_with_old_value, Some(40));
+    let expected = serde_json::json!({"old": "Europe/Kiev", "new": "Europe/Kyiv"});
+    assert_eq!(only_reading(&report, "zone"), ("value_replaced", expected));
+    assert!(
+        report
+            .to_text()
+            .contains("all 40 rows with the old value changed")
+    );
+}
+
+/// `target` is empty in the old file and holds `copied(i)` in the new one. `source` never changes.
+fn filled(source: impl Fn(u32) -> u32, copied: impl Fn(u32) -> u32) -> Report {
+    let table = |new: bool| {
+        let row = |i: u32| match new && i < 60 {
+            true => format!("{i},{},{}\n", source(i), copied(i)),
+            false => format!("{i},{},\n", source(i)),
+        };
+        format!(
+            "id,source,target\n{}",
+            (0..200).map(row).collect::<String>()
+        )
+    };
+    diff_text(&table(false), &table(true))
+}
+
+#[test]
+fn values_copied_from_an_unchanged_column_are_explained() {
+    let report = filled(|i| i * 7, |i| i * 7);
+    let expected = serde_json::json!({"from": "source"});
+    assert_eq!(only_reading(&report, "target"), ("copied_column", expected));
+    assert_eq!(report.rows.unexplained, 0);
+    assert_eq!(report.columns[0].explanations[0].not_changed, 140);
+}
+
+#[test]
+fn columns_with_few_values_agree_without_a_copy() {
+    // Nine different values are too few, even if they all agree.
+    let report = filled(|i| i % 9, |i| i % 9);
+    assert!(report.columns[0].explanations.is_empty());
+    assert!(report.columns[0].partial_patterns.is_empty());
+}

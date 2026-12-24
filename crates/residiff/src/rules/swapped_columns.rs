@@ -1,12 +1,10 @@
 //! Two columns that hold each other's values, for example first and last name.
-//!
-//! This is the only rule that has to look at another column of the same row.
 
 use std::collections::BTreeMap;
 
 use serde_json::{Value as Json, json};
 
-use super::{Change, Rule};
+use super::{Rule, Sampled};
 use crate::value::{ColumnType, Value};
 
 /// This many shared rows are compared per pair of columns to see if a swap is worth testing.
@@ -19,7 +17,7 @@ const MIN_SHARE: usize = 20;
 pub fn propose(
     names: &[String],
     types: &[ColumnType],
-    samples: &[&BTreeMap<u64, Change>],
+    samples: &[&BTreeMap<u64, Sampled>],
 ) -> Vec<(usize, Box<dyn Rule>)> {
     let mut rules: Vec<(usize, Box<dyn Rule>)> = Vec::new();
     for first in 0..names.len() {
@@ -39,11 +37,11 @@ pub fn propose(
     rules
 }
 
-fn looks_swapped(first: &BTreeMap<u64, Change>, second: &BTreeMap<u64, Change>) -> bool {
+fn looks_swapped(first: &BTreeMap<u64, Sampled>, second: &BTreeMap<u64, Sampled>) -> bool {
     let rows = first.iter().take(ROWS_TO_CHECK);
     let checked = rows.len();
     let hits = rows
-        .filter_map(|(key, change)| Some((change, second.get(key)?)))
+        .filter_map(|(key, sampled)| Some((&sampled.change, &second.get(key)?.change)))
         .filter(|(a, b)| a.0.same_as(&b.1) && a.1.same_as(&b.0))
         .count();
     hits > 0 && hits * MIN_SHARE >= checked
