@@ -11,8 +11,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use xxhash_rust::xxh3::xxh3_128;
 
 use crate::error::Result;
+use crate::input::Detected;
 use crate::partition::{Part, Partitions, RowReader, decode, encode, skip};
-use crate::value::{ColumnType, Value, convert};
+use crate::value::{ColumnType, DecimalComma, Value, convert, convert_decimal_comma};
 
 /// Receives every key of both tables exactly once.
 pub trait Pass: Send {
@@ -34,13 +35,14 @@ pub fn run<P: Pass>(
     wanted: &[bool],
     make: impl Fn() -> P + Sync,
 ) -> Result<Vec<P>> {
+    let cells = CellTypes::new(partitions);
     let next = AtomicUsize::new(0);
     let results = Mutex::new(Vec::new());
     // Every worker takes the next part until none is left. The Mutex is locked only to store a result.
     let worker = || -> Result<()> {
         while let Some(part) = partitions.parts.get(next.fetch_add(1, Ordering::Relaxed)) {
             let mut pass = make();
-            join_part(part, &partitions.types, wanted, &mut pass)?;
+            join_part(part, &cells, wanted, &mut pass)?;
             match results.lock() {
                 Ok(mut results) => results.push(pass),
                 Err(poisoned) => poisoned.into_inner().push(pass),
@@ -64,6 +66,27 @@ pub fn run<P: Pass>(
     })
 }
 
+/// How to read the cells of a column: the common type, and if the text in this file has decimal commas.
+type CellType = (ColumnType, bool);
+
+struct CellTypes {
+    old: Vec<CellType>,
+    new: Vec<CellType>,
+}
+
+impl CellTypes {
+    fn new(partitions: &Partitions) -> Self {
+        let one_file = |found: &[Detected]| -> Vec<CellType> {
+            let commas = found.iter().map(|d| d.decimal_comma == DecimalComma::Yes);
+            partitions.types.iter().copied().zip(commas).collect()
+        };
+        CellTypes {
+            old: one_file(&partitions.old_found),
+            new: one_file(&partitions.new_found),
+        }
+    }
+}
+
 /// One side of a part in memory: the first row of every key, and a summary of repeated keys.
 struct Side {
     bytes: Vec<u8>,
@@ -84,7 +107,7 @@ struct Slot {
 }
 
 impl Side {
-    fn load(path: &Path, types: &[ColumnType]) -> Result<Side> {
+    fn load(path: &Path, types: &[CellType]) -> Result<Side> {
         let mut side = Side {
             bytes: Vec::new(),
             rows: HashMap::new(),
@@ -127,39 +150,39 @@ impl Side {
 }
 
 /// Hash of the typed values, so that `1.50` in a CSV file and `1.5` in a Parquet file agree.
-fn row_fingerprint(mut cells: &[u8], types: &[ColumnType]) -> u128 {
+fn row_fingerprint(mut cells: &[u8], types: &[CellType]) -> u128 {
     let mut typed = Vec::with_capacity(cells.len());
-    for column_type in types {
-        encode(&typed_cell(&mut cells, *column_type), &mut typed);
+    for cell_type in types {
+        encode(&typed_cell(&mut cells, *cell_type), &mut typed);
     }
     xxh3_128(&typed)
 }
 
-fn typed_cell(cells: &mut &[u8], column_type: ColumnType) -> Value {
-    convert(decode(cells), column_type)
+fn typed_cell(cells: &mut &[u8], (column_type, decimal_comma): CellType) -> Value {
+    let value = decode(cells);
+    if decimal_comma {
+        convert_decimal_comma(value, column_type)
+    } else {
+        convert(value, column_type)
+    }
 }
 
-fn decode_cells(mut cells: &[u8], types: &[ColumnType], wanted: &[bool], row: &mut [Value]) {
-    for ((slot, column_type), wanted) in row.iter_mut().zip(types).zip(wanted) {
+fn decode_cells(mut cells: &[u8], types: &[CellType], wanted: &[bool], row: &mut [Value]) {
+    for ((slot, cell_type), wanted) in row.iter_mut().zip(types).zip(wanted) {
         if *wanted {
-            *slot = typed_cell(&mut cells, *column_type);
+            *slot = typed_cell(&mut cells, *cell_type);
         } else {
             skip(&mut cells);
         }
     }
 }
 
-fn join_part(
-    part: &Part,
-    types: &[ColumnType],
-    wanted: &[bool],
-    pass: &mut impl Pass,
-) -> Result<()> {
-    let old = Side::load(&part.old, types)?;
-    let new = Side::load(&part.new, types)?;
+fn join_part(part: &Part, types: &CellTypes, wanted: &[bool], pass: &mut impl Pass) -> Result<()> {
+    let old = Side::load(&part.old, &types.old)?;
+    let new = Side::load(&part.new, &types.new)?;
     // Two row buffers for the whole part, instead of new ones for every row.
-    let mut old_row = vec![Value::Null; types.len()];
-    let mut new_row = vec![Value::Null; types.len()];
+    let mut old_row = vec![Value::Null; wanted.len()];
+    let mut new_row = vec![Value::Null; wanted.len()];
 
     for (hash, old_slot) in &old.rows {
         let key = old.key(old_slot);
@@ -179,12 +202,13 @@ fn join_part(
         };
         let old_cells = old.cells(old_slot);
         let new_cells = new.cells(new_slot);
-        decode_cells(old_cells, types, wanted, &mut old_row);
-        // Equal bytes mean equal values, which is the common case and saves decoding the row twice.
+        decode_cells(old_cells, &types.old, wanted, &mut old_row);
+        // Equal bytes mean equal values, which is the common case and saves decoding the row twice. That
+        // holds with decimal commas too: `2,50` would make a column without them a text column.
         if old_cells == new_cells {
             pass.matched(key, &old_row, &old_row, true);
         } else {
-            decode_cells(new_cells, types, wanted, &mut new_row);
+            decode_cells(new_cells, &types.new, wanted, &mut new_row);
             pass.matched(key, &old_row, &new_row, false);
         }
     }

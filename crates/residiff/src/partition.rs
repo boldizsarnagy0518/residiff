@@ -12,7 +12,7 @@ use tempfile::TempDir;
 use xxhash_rust::xxh3::xxh3_64_with_seed;
 
 use crate::error::Result;
-use crate::input::Table;
+use crate::input::{Detected, Table};
 use crate::value::{ColumnType, Decimal, Value, canonical_key};
 
 const MAX_PARTS: u64 = 128;
@@ -33,9 +33,9 @@ pub struct Partitions {
     pub parts: Vec<Part>,
     /// The common type of each compared column.
     pub types: Vec<ColumnType>,
-    /// Type of each compared column in the old and in the new file.
-    pub old_types: Vec<ColumnType>,
-    pub new_types: Vec<ColumnType>,
+    /// Type and decimal commas of each compared column in the old and in the new file.
+    pub old_found: Vec<Detected>,
+    pub new_found: Vec<Detected>,
     // Never read, but it has to live as long as the parts: dropping it deletes the files.
     _folder: TempDir,
 }
@@ -60,8 +60,8 @@ pub fn partition(old: &Selection, new: &Selection, part_limit: u64) -> Result<Pa
         let new_result = split_table(new, folder.path(), "new", count);
         (old_reader.join(), new_result)
     });
-    let old_types = old_result.unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
-    let new_types = new_result?;
+    let old_found = old_result.unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
+    let new_found = new_result?;
 
     let mut parts = Vec::new();
     for i in 0..count {
@@ -71,16 +71,16 @@ pub fn partition(old: &Selection, new: &Selection, part_limit: u64) -> Result<Pa
         };
         split_if_too_large(part, part_limit, 1, &mut parts)?;
     }
-    let types = old_types
+    let types = old_found
         .iter()
-        .zip(&new_types)
-        .map(|(a, b)| a.combine(*b))
+        .zip(&new_found)
+        .map(|(a, b)| a.column_type.combine(b.column_type))
         .collect();
     Ok(Partitions {
         parts,
         types,
-        old_types,
-        new_types,
+        old_found,
+        new_found,
         _folder: folder,
     })
 }
@@ -89,13 +89,13 @@ fn part_path(folder: &Path, side: &str, i: usize) -> PathBuf {
     folder.join(format!("{side}-{i}"))
 }
 
-/// Writes one table into its part files and returns the types of the compared columns.
+/// Writes one table into its part files and returns what was found out about the compared columns.
 fn split_table(
     selection: &Selection,
     folder: &Path,
     side: &str,
     count: usize,
-) -> Result<Vec<ColumnType>> {
+) -> Result<Vec<Detected>> {
     let mut writers = Vec::with_capacity(count);
     for i in 0..count {
         writers.push(BufWriter::with_capacity(
@@ -113,7 +113,7 @@ fn split_table(
 
     let mut key = Vec::new();
     let mut cells = Vec::new();
-    let types = selection.table.read_rows(&wanted, |row| {
+    let found = selection.table.read_rows(&wanted, |row| {
         key.clear();
         cells.clear();
         let (key_cells, compared) = row.split_at_mut(key_count);
@@ -134,7 +134,7 @@ fn split_table(
     for mut writer in writers {
         writer.flush()?;
     }
-    Ok(types[key_count..].to_vec())
+    Ok(found[key_count..].to_vec())
 }
 
 fn part_of(key: &[u8], count: usize, depth: u64) -> usize {

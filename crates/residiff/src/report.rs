@@ -5,7 +5,7 @@ use std::fmt::Write;
 use serde::Serialize;
 use serde_json::Value as Json;
 
-use crate::value::Value;
+use crate::value::{DecimalComma, Value};
 
 /// Raised when a field is removed or changes its meaning. New fields do not raise it.
 pub const FORMAT_VERSION: u32 = 1;
@@ -115,6 +115,8 @@ pub struct SchemaReport {
     pub only_in_old: Vec<String>,
     pub only_in_new: Vec<String>,
     pub type_changes: Vec<TypeChange>,
+    /// Columns with decimal commas such as `2,50`, or with commas that could mean two things.
+    pub decimal_commas: Vec<CommaColumn>,
     /// Columns with a type this tool cannot compare, such as lists.
     pub not_compared: Vec<String>,
 }
@@ -124,6 +126,14 @@ pub struct TypeChange {
     pub column: String,
     pub old: String,
     pub new: String,
+}
+
+/// `yes`, `unclear` or `no` for each file, see [`DecimalComma`].
+#[derive(Debug, Serialize)]
+pub struct CommaColumn {
+    pub column: String,
+    pub old: &'static str,
+    pub new: &'static str,
 }
 
 impl Report {
@@ -157,7 +167,7 @@ impl Report {
 
         if self.is_equal() {
             writeln!(out, "No differences in {} rows.", number(rows.old))?;
-            return self.write_not_compared(out);
+            return self.write_how_read(out);
         }
 
         // 1. The main result.
@@ -256,7 +266,7 @@ impl Report {
                 change.column, change.old, change.new
             )?;
         }
-        self.write_not_compared(out)
+        self.write_how_read(out)
     }
 
     fn write_partial_patterns(&self, out: &mut String) -> std::fmt::Result {
@@ -291,7 +301,27 @@ impl Report {
         Ok(())
     }
 
-    fn write_not_compared(&self, out: &mut String) -> std::fmt::Result {
+    /// What the reader has to know about how the columns were read.
+    fn write_how_read(&self, out: &mut String) -> std::fmt::Result {
+        for column in &self.schema.decimal_commas {
+            let (yes, unclear) = (DecimalComma::Yes.name(), DecimalComma::Unclear.name());
+            let is_unclear = [column.old, column.new].contains(&unclear);
+            let answer = if is_unclear { unclear } else { yes };
+            let files = match (column.old == answer, column.new == answer) {
+                (true, true) => "both files",
+                (true, false) => "the old file",
+                _ => "the new file",
+            };
+            let name = &column.column;
+            if is_unclear {
+                writeln!(
+                    out,
+                    "\nCompared as text: {name}. It is not clear if the commas in {files} are decimal commas."
+                )?;
+            } else {
+                writeln!(out, "\nDecimal commas in {files}: {name}")?;
+            }
+        }
         if !self.schema.not_compared.is_empty() {
             let columns = self.schema.not_compared.join(", ");
             writeln!(out, "\nNot compared (type not supported): {columns}")?;

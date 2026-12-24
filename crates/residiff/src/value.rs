@@ -171,6 +171,80 @@ pub fn type_of_text(text: &str) -> ColumnType {
     ColumnType::Text
 }
 
+/// Do the numbers of a CSV column use a decimal comma, as in `2,50`? `1,234` could be either a decimal
+/// or a whole number with a thousands separator. The exact limits are in bench/SPEC.md.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DecimalComma {
+    Yes,
+    Unclear,
+    No,
+}
+
+impl DecimalComma {
+    pub fn name(self) -> &'static str {
+        match self {
+            DecimalComma::Yes => "yes",
+            DecimalComma::Unclear => "unclear",
+            DecimalComma::No => "no",
+        }
+    }
+}
+
+/// Counts the cells of one CSV column to find out if it uses decimal commas.
+#[derive(Debug, Clone, Default)]
+pub struct CommaCounts {
+    cells: u64,
+    integers: u64,
+    comma_numbers: u64,
+    /// Comma numbers whose comma cannot be a thousands separator.
+    clear: u64,
+}
+
+impl CommaCounts {
+    const MIN_NUMBERS: u64 = 3;
+
+    /// Missing cells and words for missing values must be left out by the caller.
+    pub fn add(&mut self, text: &str) {
+        self.cells += 1;
+        // Most cells of a text column start with a letter, so this check saves time.
+        if !text.starts_with(|c: char| c == '-' || c.is_ascii_digit()) {
+            return;
+        }
+        if let Some((whole, fraction)) = split_comma_number(text) {
+            self.comma_numbers += 1;
+            self.clear += u64::from(whole == "0" || whole.len() > 3 || fraction.len() != 3);
+        } else if type_of_text(text) == ColumnType::Int {
+            self.integers += 1;
+        }
+    }
+
+    pub fn answer(&self) -> DecimalComma {
+        let numbers = self.comma_numbers + self.integers;
+        if self.comma_numbers < Self::MIN_NUMBERS || numbers * 10 < self.cells * 9 {
+            DecimalComma::No
+        } else if numbers == self.cells
+            && self.clear >= Self::MIN_NUMBERS
+            && self.clear * 10 >= self.comma_numbers
+        {
+            DecimalComma::Yes
+        } else {
+            DecimalComma::Unclear
+        }
+    }
+}
+
+/// The digits before and after the comma of a number such as `-1234,50`, without the sign.
+fn split_comma_number(text: &str) -> Option<(&str, &str)> {
+    let (whole, fraction) = text.strip_prefix('-').unwrap_or(text).split_once(',')?;
+    let only_digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let leading_zero = whole.len() > 1 && whole.starts_with('0');
+    let valid = only_digits(whole)
+        && only_digits(fraction)
+        && !leading_zero
+        && whole.len() + fraction.len() <= MAX_DECIMAL_DIGITS;
+    valid.then_some((whole, fraction))
+}
+
 fn parse_date(text: &str) -> Option<i32> {
     if text.len() != 10 {
         return None;
@@ -247,6 +321,20 @@ pub fn convert(value: Value, to: ColumnType) -> Value {
         ColumnType::Text | ColumnType::Bool | ColumnType::Empty => None,
     };
     parsed.unwrap_or(Value::Text(text))
+}
+
+/// Like [`convert`], for a column with decimal commas. If the other file made it a text column, the text
+/// stays as it is.
+pub fn convert_decimal_comma(value: Value, to: ColumnType) -> Value {
+    match value {
+        Value::Text(text)
+            if matches!(to, ColumnType::Decimal | ColumnType::Float)
+                && split_comma_number(&text).is_some() =>
+        {
+            convert(Value::Text(text.replace(',', ".")), to)
+        }
+        other => convert(other, to),
+    }
 }
 
 /// Brings a key value into one form, so that key `1` in a CSV file finds key `1` in a Parquet file.
@@ -383,6 +471,63 @@ mod tests {
         for (text, expected) in cases {
             assert_eq!(type_of_text(text), expected, "{text}");
         }
+    }
+
+    fn comma_answer(cells: &[&str]) -> DecimalComma {
+        let mut counts = CommaCounts::default();
+        cells.iter().for_each(|cell| counts.add(cell));
+        counts.answer()
+    }
+
+    #[test]
+    fn decimal_commas_need_three_clear_numbers() {
+        assert_eq!(
+            comma_answer(&["2,50", "0,125", "1234,567"]),
+            DecimalComma::Yes
+        );
+        assert_eq!(
+            comma_answer(&["-2,50", "7", "-3,1", "0,5"]),
+            DecimalComma::Yes
+        );
+        assert_eq!(comma_answer(&["2,50", "0,125", "7"]), DecimalComma::No);
+    }
+
+    #[test]
+    fn a_comma_that_could_separate_thousands_is_unclear() {
+        assert_eq!(
+            comma_answer(&["1,234", "12,500", "999,000"]),
+            DecimalComma::Unclear
+        );
+        // Three clear numbers are not enough if they are less than 10% of all.
+        let mut cells = vec!["1,234"; 28];
+        cells.extend(["0,5", "0,5", "0,5"]);
+        assert_eq!(comma_answer(&cells), DecimalComma::Unclear);
+        cells.truncate(30);
+        cells[..2].fill("0,5");
+        assert_eq!(comma_answer(&cells), DecimalComma::Yes);
+    }
+
+    #[test]
+    fn one_cell_that_does_not_fit_makes_decimal_commas_unclear() {
+        let mut cells = vec!["2,50"; 9];
+        cells.push("2.50");
+        assert_eq!(comma_answer(&cells), DecimalComma::Unclear);
+        cells.push("about 3");
+        assert_eq!(comma_answer(&cells), DecimalComma::No);
+        for other in ["4,17,3", "1.234,50", "02,50", "2,", ",5", "2,5 kg", "+2,5"] {
+            assert_eq!(comma_answer(&[other; 5]), DecimalComma::No, "{other}");
+        }
+    }
+
+    #[test]
+    fn a_decimal_comma_is_read_as_a_number() {
+        let read = |to| convert_decimal_comma(Value::Text("-2,50".into()), to);
+        assert_eq!(
+            read(ColumnType::Decimal),
+            Value::Decimal(Decimal::new(-25, 1))
+        );
+        assert_eq!(read(ColumnType::Float), Value::Float(-2.5));
+        assert_eq!(read(ColumnType::Text), Value::Text("-2,50".into()));
     }
 
     #[test]

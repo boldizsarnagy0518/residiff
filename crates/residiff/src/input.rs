@@ -13,7 +13,9 @@ use parquet::arrow::ProjectionMask;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
 use crate::error::{Error, Result};
-use crate::value::{ColumnType, Decimal, Value, is_missing_word, type_of_text};
+use crate::value::{
+    ColumnType, CommaCounts, Decimal, DecimalComma, Value, is_missing_word, type_of_text,
+};
 
 /// How many rows to look at when the header does not show which character separates the columns.
 const ROWS_TO_CHECK: usize = 100;
@@ -28,6 +30,13 @@ pub struct Column {
     /// The type name to show to the user.
     pub type_name: String,
     pub supported: bool,
+}
+
+/// What reading a whole column has shown.
+#[derive(Debug, Clone, Copy)]
+pub struct Detected {
+    pub column_type: ColumnType,
+    pub decimal_comma: DecimalComma,
 }
 
 /// An input file whose columns are known.
@@ -100,7 +109,7 @@ impl Table {
     }
 
     /// Reads the wanted columns row by row and hands each row to `on_row`, in the order of `wanted`.
-    /// Returns the type of each wanted column.
+    /// Returns what was found out about each wanted column.
     ///
     /// The row is a slice that is reused for the next row, so `on_row` has to copy
     /// what it wants to keep. That avoids allocating a new list for every row.
@@ -108,7 +117,7 @@ impl Table {
         &self,
         wanted: &[usize],
         mut on_row: impl FnMut(&mut [Value]) -> Result<()>,
-    ) -> Result<Vec<ColumnType>> {
+    ) -> Result<Vec<Detected>> {
         match self.format {
             Format::Csv { delimiter } => self.read_csv(delimiter, wanted, &mut on_row),
             Format::Parquet => self.read_parquet(wanted, &mut on_row),
@@ -148,10 +157,11 @@ impl Table {
         delimiter: u8,
         wanted: &[usize],
         on_row: &mut dyn FnMut(&mut [Value]) -> Result<()>,
-    ) -> Result<Vec<ColumnType>> {
+    ) -> Result<Vec<Detected>> {
         let mut reader = self.csv_reader(delimiter)?;
         let mut types = vec![ColumnType::Empty; wanted.len()];
         let mut has_words = vec![false; wanted.len()];
+        let mut commas = vec![CommaCounts::default(); wanted.len()];
         let mut row = vec![Value::Null; wanted.len()];
         let mut record = csv::StringRecord::new();
         while reader
@@ -165,11 +175,12 @@ impl Table {
                     row[slot] = Value::Null;
                     continue;
                 }
-                // Once a column has turned out to be text, nothing can change that.
-                if types[slot] != ColumnType::Text {
-                    if is_missing_word(text) {
-                        has_words[slot] = true;
-                    } else {
+                if is_missing_word(text) {
+                    has_words[slot] = true;
+                } else {
+                    commas[slot].add(text);
+                    // Once a column has turned out to be text, no other cell can change that.
+                    if types[slot] != ColumnType::Text {
                         types[slot] = types[slot].combine(type_of_text(text));
                     }
                 }
@@ -177,13 +188,21 @@ impl Table {
             }
             on_row(&mut row)?;
         }
-        // A column with nothing but words like `N/A` is a text column.
-        for (column_type, has_words) in types.iter_mut().zip(has_words) {
-            if *column_type == ColumnType::Empty && has_words {
-                *column_type = ColumnType::Text;
-            }
+        let mut detected = Vec::with_capacity(wanted.len());
+        for ((column_type, has_words), commas) in types.into_iter().zip(has_words).zip(commas) {
+            let decimal_comma = commas.answer();
+            let column_type = match column_type {
+                // A column with nothing but words like `N/A` is a text column.
+                ColumnType::Empty if has_words => ColumnType::Text,
+                _ if decimal_comma == DecimalComma::Yes => ColumnType::Decimal,
+                other => other,
+            };
+            detected.push(Detected {
+                column_type,
+                decimal_comma,
+            });
         }
-        Ok(types)
+        Ok(detected)
     }
 
     // --- Parquet ---
@@ -214,7 +233,7 @@ impl Table {
         &self,
         wanted: &[usize],
         on_row: &mut dyn FnMut(&mut [Value]) -> Result<()>,
-    ) -> Result<Vec<ColumnType>> {
+    ) -> Result<Vec<Detected>> {
         let builder = self.parquet_builder()?;
         let mask = ProjectionMask::roots(builder.parquet_schema(), wanted.iter().copied());
         let reader = builder
@@ -245,7 +264,10 @@ impl Table {
         }
         Ok(wanted
             .iter()
-            .map(|&c| self.columns[c].column_type.unwrap_or(ColumnType::Text))
+            .map(|&c| Detected {
+                column_type: self.columns[c].column_type.unwrap_or(ColumnType::Text),
+                decimal_comma: DecimalComma::No,
+            })
             .collect())
     }
 }

@@ -22,11 +22,11 @@ use crate::input::Table;
 use crate::join::{Pass, run};
 use crate::partition::{Partitions, Selection, decode_key, encode, partition};
 use crate::report::{
-    CellChange, ColumnReport, Explanation, FORMAT_VERSION, PartialPattern, Reading, RepeatedKeys,
-    Report, RowCounts, RowExample, SchemaReport, TypeChange, cell_text,
+    CellChange, ColumnReport, CommaColumn, Explanation, FORMAT_VERSION, PartialPattern, Reading,
+    RepeatedKeys, Report, RowCounts, RowExample, SchemaReport, TypeChange, cell_text,
 };
 use crate::rules::{Change, Rule, propose, swapped_columns};
-use crate::value::Value;
+use crate::value::{DecimalComma, Value};
 
 /// Rules are suggested from at most this many changes per column.
 const SAMPLE_SIZE: usize = 2_000;
@@ -718,6 +718,7 @@ fn build_report(
         columns,
         schema: SchemaReport {
             type_changes: type_changes(layout, partitions),
+            decimal_commas: decimal_commas(names, partitions),
             only_in_old: layout.schema.only_in_old.clone(),
             only_in_new: layout.schema.only_in_new.clone(),
             not_compared: layout.schema.not_compared.clone(),
@@ -764,10 +765,26 @@ fn leaves_open(open: &Reading, specific: &Reading) -> bool {
             .all(|(name, value)| value.is_null() || b.get(name) == Some(value))
 }
 
+fn decimal_commas(names: &[String], partitions: &Partitions) -> Vec<CommaColumn> {
+    let files = partitions.old_found.iter().zip(&partitions.new_found);
+    names
+        .iter()
+        .zip(files)
+        .map(|(name, (old, new))| (name, old.decimal_comma, new.decimal_comma))
+        .filter(|(_, old, new)| (*old, *new) != (DecimalComma::No, DecimalComma::No))
+        .map(|(name, old, new)| CommaColumn {
+            column: name.clone(),
+            old: old.name(),
+            new: new.name(),
+        })
+        .collect()
+}
+
 fn type_changes(layout: &Layout, partitions: &Partitions) -> Vec<TypeChange> {
     let mut changes = Vec::new();
     for (i, name) in layout.names.iter().enumerate() {
-        let (old_type, new_type) = (partitions.old_types[i], partitions.new_types[i]);
+        let old_type = partitions.old_found[i].column_type;
+        let new_type = partitions.new_found[i].column_type;
         // Parquet files know their type names. For CSV, the name of the detected type is used.
         let shown = |selection: &Selection, detected: crate::value::ColumnType| {
             let name = &selection.table.columns[selection.compared[i]].type_name;

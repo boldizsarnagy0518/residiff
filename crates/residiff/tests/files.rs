@@ -417,3 +417,60 @@ fn a_column_has_an_explanation_or_partial_patterns_but_not_both() {
     assert_eq!(most.columns[0].explanations[0].explained, 85);
     assert!(most.columns[0].partial_patterns.is_empty());
 }
+
+/// The answers for the only column with commas: old file, new file.
+fn commas(report: &Report) -> (&'static str, &'static str) {
+    let [column] = report.schema.decimal_commas.as_slice() else {
+        panic!("{}", report.to_text());
+    };
+    (column.old, column.new)
+}
+
+#[test]
+fn decimal_commas_in_one_file_only_are_no_difference() {
+    let report = diff_text(
+        "id;n\n1;2,50\n2;0,125\n3;-7,1\n4;8\n5;N/A\n6;\n",
+        "id,n\n1,2.5\n2,0.125\n3,-7.10\n4,8\n5,N/A\n6,\n",
+    );
+    assert!(report.is_equal(), "{}", report.to_text());
+    assert_eq!(commas(&report), ("yes", "no"));
+    assert!(
+        report
+            .to_text()
+            .contains("Decimal commas in the old file: n")
+    );
+}
+
+#[test]
+fn rules_for_numbers_work_with_decimal_commas() {
+    let table = |factor: i64| {
+        let rows = (1..=100).map(|i| format!("{i};{},{:02}\n", factor * i, i % 7 + 1));
+        format!("id;n\n{}", rows.collect::<String>())
+    };
+    let report = diff_text(&table(1), &table(-1));
+    assert_eq!(report.columns[0].column_type, "decimal");
+    assert_eq!(only_reading(&report, "n").0, "sign_flip");
+    assert_eq!(commas(&report), ("yes", "yes"));
+}
+
+#[test]
+fn commas_that_may_separate_thousands_stay_text() {
+    let report = diff_text(
+        "id;n\n1;1,234\n2;5,678\n3;9,012\n",
+        "id;n\n1;1,234\n2;5,678\n3;9,013\n",
+    );
+    assert_eq!(report.columns[0].column_type, "text");
+    assert_eq!(report.rows.changed, 1);
+    assert_eq!(commas(&report), ("unclear", "unclear"));
+    assert!(report.to_text().contains("Compared as text: n."));
+}
+
+#[test]
+fn repeated_keys_with_decimal_commas_are_compared_as_numbers() {
+    let report = diff_text(
+        "id;n\n1;2,50\n1;3,5\n2;0,1\n",
+        "id;n\n1;3.5\n1;2.5\n2;0.1\n",
+    );
+    assert_eq!(report.repeated_keys.different, 0);
+    assert!(report.is_equal(), "{}", report.to_text());
+}
