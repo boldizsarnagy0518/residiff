@@ -4,7 +4,8 @@ FROM python:${PYTHON}-slim
 ARG APT=""
 ARG PIP=""
 RUN if [ -n "$APT" ]; then apt-get update && apt-get install -y --no-install-recommends $APT && rm -rf /var/lib/apt/lists/*; fi
-RUN pip install --no-cache-dir --root-user-action=ignore $PIP
+ENV PIP_ROOT_USER_ACTION=ignore
+RUN pip install --no-cache-dir $PIP
 RUN useradd --create-home runner
 USER runner
 WORKDIR /work

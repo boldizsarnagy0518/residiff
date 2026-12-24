@@ -13,6 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 CASES = HERE.parent / "data" / "causes"
+REPLACED = {"07": "R1"}  # old and new were equal in case 7
 
 RULES = """YOUR TASK
 
@@ -43,7 +44,8 @@ cases = (HERE / "CASES.txt").read_text(encoding="utf-8")
 out, order = [RULES.format(marks=marks)], []
 pick = random.Random(sum(map(int, sys.argv[1:])) * 1000 + 2026)
 for case in sys.argv[1:]:
-    entry = re.search(rf"^{int(case)}\. (.+?)(?=^\d+\. |^RESERVES)", cases, re.M | re.S).group(1)
+    number = REPLACED.get(case, str(int(case)))
+    entry = re.search(rf"^{number}\. (.+?)(?=^R?\d+\. |^RESERVES|\Z)", cases, re.M | re.S).group(1)
     table = re.search(r"^   table +(.+?)(?=^   cause)", entry, re.M | re.S).group(1)
     cause = re.search(r"^   cause +(.+?)(?=^   on paper)", entry, re.M | re.S).group(1)
     arms = ["report", "rows"]

@@ -44,6 +44,12 @@ basketball() { deps nba "$1" transform; box nba "$1" transform basketball.sh; }
 health() { deps synthea "$1" . /steps/health; box synthea "$1" . health.sh -e "TABLE=$table"; }
 plants() { box ppm "$1" . plants.sh -v "$root/opsd:/opsd:ro"; }
 
+lifting() { box opl "$1" transform lifting.sh -v "$root/opl_raw:/data:ro"; }
+covid22() { box covid22 "$1" . covid22.sh; }
+covid20() { box covid20 "$1" . covid20.sh; }
+american_football() { deps nfl "$1" transform; box nfl "$1" transform american_football.sh; }
+india() { box india "$1" . india.sh; }
+
 [ -d "$root/$case_id/again" ] || cp -r "$root/$case_id/old" "$root/$case_id/again"
 
 case "$case_id" in
@@ -53,5 +59,11 @@ case "$case_id" in
     04) table=player_valuations; both football ;;
     05) table=payer_plan_period; both health ;;
     06) both plants ;;
+    07) both lifting ;;
+    08 | 09) both covid22 ;;
+    10) both india ;;
+    11) both covid20 ;;
+    12) table=games; both football ;;
+    R1) both american_football ;;
     *) echo "unknown case $case_id"; exit 2 ;;
 esac
