@@ -1,0 +1,105 @@
+HIDDEN TEST DATA FOR VERSION 0.2.0
+
+The author of the rules does not open this folder before the freeze.
+
+Written from bench/SPEC.md (commit ac3f7f1) alone. The author read no rule code, no
+other generator and no results, and did not run residiff.
+
+
+HOW TO RUN
+
+    python bench/hidden_v2/generate.py --seed N --out DIR
+    python bench/hidden_v2/check.py DIR
+
+N is decimal, or hex with 0x. DIR must be new or empty. Needed: Python 3.12, numpy and
+pyarrow. Each program takes about 40 seconds, the data about 100 MB. The same seed gives
+the same files, byte for byte, with the same versions of Python, numpy and pyarrow.
+
+check.py reads the files from disk and shares no code with the generator. The last line
+is PASS or FAIL, and the exit code is 0 or 1.
+
+    generate.py    the plan, the pairs, the files and the labels
+    cases.py       value_replaced, copied_column, near_miss, chance_copy, noise
+    comma.py       the columns with decimal commas
+    base_data.py   values that look like real columns
+
+
+HOW UNCLEAR PLACES IN THE SPEC WERE READ
+
+Rows and files
+
+ 1. All counts of rows (rows with A, copied rows, changed rows) are rows whose key is in
+    both files. The spec defines "row" this way for version 0.2.0.
+ 2. "1 to 3% of rows exist on one side only": 20 to 30 of the 2,000 rows of each file.
+    This is 1 to 3% of each file and also 1 to 3% of all keys.
+ 3. The CSV files are separated by commas. A field that contains a comma is in quotation
+    marks. The spec names no other separator for generated data.
+ 4. Columns have realistic names (city, price, price_2) instead of c07.
+ 5. "At least 20 different old values" cannot hold for value_replaced, which has one old
+    value, or for copies into missing cells. It holds for the other copies and sign_flip.
+ 6. Words that programs often read as "missing" (unknown, none, nan and so on), and true
+    and false, are not used as values. Whether they are missing would be open to dispute.
+
+value_replaced
+
+ 7. "All get B": A does not occur in the new file at all, not even in the rows that exist
+    only there. Random changes never create an A.
+ 8. "No other value is replaced as a whole" is taken strictly, also for rare values: of
+    every other value at least one row keeps it. So a value that occurs once never changes.
+ 9. missing_values: 10 to 40% holds for each file and for the rows missing in both. "1 to
+    3%" counts the cells that become missing and those that stop being missing together.
+10. few_rows, missing_values and lookalike have no other changes. missing_values and
+    lookalike have as many rows with A as easy.
+11. lookalike: the spec does not say what "separable" is here. It is always true: at least
+    5 rows (in practice 10 or more) have another value that the change of case, accents or
+    spaces would touch as well, and that stayed as it was.
+12. Dates are days without a time, because params are text and the text of a day is clear.
+
+copied_column
+
+13. few_rows has 25 to 60 rows, but S must have 50 different values in them. With fewer
+    than 50 rows this is impossible. The number of rows was taken as the stronger
+    statement: with fewer than 50 rows, all values of S in them are different.
+14. "Rows in which the rule could apply" are the rows where S is not missing and differs
+    from the old C, as in the section about the rule. Only partial says that some of them
+    did not change, so in easy, other_changes and lookalike every such row changed. For
+    few_rows the spec says nothing, so there are columns of both sorts.
+15. "In half of the instances C was missing before": in 125 columns C was missing in all
+    copied rows, in 125 in none.
+16. S is always a column labelled "unchanged".
+17. Dates are days in some columns and days with a time in others.
+18. lookalike, not separable: the second column is equal to S in all copied rows. In the
+    other rows it may be missing where S is not, but no such row speaks for one of the two.
+
+near_miss and chance_copy
+
+19. near_miss has the same mixture of cases as value_replaced, without lookalike, where
+    another explanation could be right. A third value is never "missing".
+20. chance_copy, "one value is so common that it is more than 80%": both readings hold in
+    35 columns. One value has more than 80% of the rows of S, and C is equal to S in more
+    than 80% of the changes.
+
+noise
+
+21. The special sorts (two codes, one common value, every row changes) may overlap, but
+    each number is also reached by columns with more than two codes where that is possible.
+22. No column has two codes and changes in every row. That would not be noise: the two
+    codes would be exchanged without exception.
+23. The old timestamps have random seconds and minutes. Otherwise adding random seconds
+    would look like cutting them off in the old file, and that would be a correct reading.
+24. Columns with days change by random numbers of days.
+25. Some noise columns have missing cells, the same ones in both files.
+26. Nothing is filtered. Now and then a rule fits a part of a noise column by chance, and
+    this stays, because removing it would make the test easier. check.py only fails if a
+    simple rule fits 80% of the changes, which is what the spec asks of an explanation.
+    (The first version of this check said 50%. One column in four seeds reached 51% by
+    chance, so the number of the spec was used instead. The data was not changed.)
+
+Decimal commas
+
+27. comma_unclear and comma_no have the same cells in both files, and the same answer for
+    both. The spec names no changes for them.
+28. comma_clear with commas in one file only: the other file has the same digits with a
+    point, and its answer is "no". 50 columns have the commas in the old file, 50 in the new.
+29. "Below 1 or from 1,000 on" is meant without the minus.
+30. All other columns of CSV files follow the answer "no", and check.py tests this.
