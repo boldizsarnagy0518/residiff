@@ -160,6 +160,19 @@ number of such unchanged rows, both are shown.
 **Test.** The 2,000 noise columns of round 3 (1,000 per group). Expected: no partial pattern. At most 1% may have one.
 If more do, the limit becomes stricter once: 30% instead of 20%. Both results are published. There is no third limit.
 
+## Second real table
+
+Written on 2026-12-24, before residiff saw the files.
+
+- Table: `stations.csv` from [trainline-eu/stations](https://github.com/trainline-eu/stations), railway stations in Europe.
+  Licence: ODbL 1.0. Key: `id`, described there as "internal unique identifier". The columns are separated by semicolons.
+- New version: the last one on the main branch, 2026-12-16, commit `d379d236`.
+- Old version: the last one at least 90 days older, 2026-09-16, commit `936d193e`.
+- If fewer than 100 rows changed, the old version is the last one at least 365 days older instead.
+- The counts are compared with a separate script. If rows are explained, up to 50 of them, chosen at random, are checked by
+  hand against the raw values.
+- The result is published as it is. No rule and no limit is changed after it.
+
 ## Known limits of this test
 
 Synthetic data, one table size, no case where two causes hit the same cell, no
