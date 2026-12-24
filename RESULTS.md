@@ -74,7 +74,7 @@ Exact type of time shift: 70.8% in round 1, 97.5% in round 2. Random changes exp
 ### What weakens this test
 
 - Rounds 2 and 3 use the same generator with new seeds, and the author of the rules had seen the errors of the round before. They are weaker tests than round 1.
-- The hidden generator was not fully independent. It and the rules were written by the same AI model, in separate sessions, so they may share blind spots.
+- The hidden generator was not fully independent. It and the rules were written in separate sessions but have a common origin, so they may share blind spots.
 - Before the second group was frozen, the author of the rules saw the commit titles of the hidden generator, but not its code or data. One title mentioned swapped columns.
 - The spec was changed once, before any result of the second group: "old text was composed" and "new text is decomposed" count as the same answer.
 - The checker of the hidden data reported one fault in round 2: in one of 2,689 columns, one row that should have changed did not. The data was not changed. residiff got that column right. Rounds 1 and 3 had no fault.
