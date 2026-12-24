@@ -41,13 +41,3 @@ Reading each file once and writing it into up to 128 parts keeps memory small, w
 If all rows lie in one season, both are shown. The first version also did this for countries that had no summer time in the years of the data, such as Egypt from 2015 to 2022. That was true and useless, and it failed the first hidden round.
 *Alternatives:* always prefer the constant shift (simple, and wrong for UTC conversions seen only in summer); let the user name a time zone (exact, but the point is not to know it yet).
 *Price:* seven regions are built in. Another region's clock changes are matched only as far as they agree with one of these.
-
-## Two small changes for you
-
-Both are small enough for one sitting, and each touches a different part. Write the test first.
-
-**1. Show the unexplained share.** The report says `42 remain unexplained`. Make it `42 remain unexplained (0.6%)`.
-Look at `report.rs`, where the line is written, and at the function there that already formats shares. Decide what to print for 1 row in a million, and for no changed rows.
-
-**2. One more word for a missing value.** Many European tables write `n.a.` with dots. Teach `is_missing_word` in `value.rs` to accept it.
-A number column with a few `n.a.` cells should then stay a number column. `words_for_missing_values_do_not_turn_numbers_into_text` in `tests/files.rs` shows how to test that.
