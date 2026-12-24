@@ -51,7 +51,7 @@ For day/month swap, 10 columns were meant to look like a constant shift, too. Th
 
 ### Rounds 1 and 2
 
-Between the rounds, only the code of time shift changed. Round 1 used two versions: `ba244ee` for the first five rules, before the other eight existed, and `c0fcc1e` for those eight. Round 2 is `62f60c5`, round 3 is `2e6abae`.
+Between the rounds, only the code of time shift changed. Round 1 used two versions: `af8bfbf` for the first five rules, before the other eight existed, and `be728e9` for those eight. Round 2 is `2410e0a`, round 3 is `69b74b3`.
 
 | rule | | correct | ambiguous | missed | wrong | precision | recall |
 |---|---|---|---|---|---|---|---|
@@ -88,7 +88,18 @@ python bench/hidden/generate.py --group 1 --seed 0x2e6abae2 --out DIR
 python bench/score.py DIR --residiff target/release/residiff
 ```
 
-This gives round 3 for the first five rules; `--group 2` gives the other eight. The seed is `0x` and the first 8 digits of the freeze commit.
+This gives round 3 for the first five rules; `--group 2` gives the other eight. The seed is `0x` and the first 8 digits of the freeze commit, as it was called then.
+
+Before publishing, the author's email address was replaced in the history, which gave every commit a new name. Files, dates and messages are the same. The seeds come from the old names, so the public history can no longer prove that a seed was not picked by hand:
+
+| | old name, used as seed | commit now |
+|---|---|---|
+| round 1, first five rules | `ba244ee0` | `af8bfbf` |
+| round 1, other eight rules | `c0fcc1e1` | `be728e9` |
+| round 2 | `62f60c5d` | `2410e0a` |
+| round 3 | `2e6abae2` | `69b74b3` |
+| partial patterns | `9a783eb7` | `bf59f65` |
+
 The data also depends on package versions: Python 3.12.10, numpy 2.5.5, pyarrow 27.0.0 and tzdata 2026.6 were used.
 
 ## 2. Real data: airports.csv
@@ -186,7 +197,7 @@ Property tests check on random tables that a file equals itself, that swapping t
 ## 6. Speed and memory
 
 `bench/speed.py` compares two tables with 1,000,000 rows and 10 columns, of which 2% of the rows changed. Laptop with an Intel i5-1335U, 16 GB of memory, Windows 11.
-Measured on 2026-12-23 with commit `2e6abae`. Five runs per tool, taking turns. Time includes starting the program. Memory is the highest value of the five runs.
+Measured on 2026-12-23 with commit `69b74b3`. Five runs per tool, taking turns. Time includes starting the program. Memory is the highest value of the five runs.
 
 | files | tool | median | fastest to slowest | memory |
 |---|---|---|---|---|

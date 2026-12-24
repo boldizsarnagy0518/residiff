@@ -58,7 +58,7 @@ partial2: unchanged columns with a partial pattern: 0 of 523
   noise, scaling: 2 patterns
   planted, null_equivalent: 3 patterns
 
-## Version 3 compared with commit 2e6abae, apart from the partial patterns
+## Version 3 compared with commit 69b74b3, apart from the partial patterns
 hidden1: same as before: 165 of 165
 hidden1r2: same as before: 166 of 166
 hidden1r3: same as before: 165 of 165

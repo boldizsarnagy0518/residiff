@@ -3,7 +3,7 @@
     python check_partial.py DIR... --residiff PATH [--before PATH]
 
 1. Counts partial patterns by kind of column. On a noise column, every partial pattern is false.
-2. With --before: runs an older program too (commit 2e6abae, the last one without partial patterns).
+2. With --before: runs an older program too (commit 69b74b3, the last one without partial patterns).
    Apart from the partial patterns, both must give the same JSON, the same text and the same exit code.
 """
 
