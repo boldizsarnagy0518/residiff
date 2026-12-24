@@ -1,6 +1,6 @@
 """Checks the scorer by hand-made cases. Run with: python -m pytest bench"""
 
-from score import matches, score_column, wilson
+from score import matches, score_column, score_commas, wilson
 
 ROUNDING = {"rule": "rounding", "params": {"decimals": 2, "applied_to": "new"}}
 
@@ -77,3 +77,30 @@ def test_encoding_may_be_in_the_variants():
 def test_explanation_on_noise_is_wrong():
     found = [explanation(reading("scaling", {"factor": 2}))]
     assert score_column({"planted": []}, found) == ([], ["scaling"])
+
+
+def comma_label(case: str, old: str, new: str, planted=()) -> dict:
+    return {"case": case, "separable": None, "planted": list(planted), "decimal_comma": {"old": old, "new": new}}
+
+
+def test_a_right_comma_answer_also_needs_the_right_changes():
+    label = comma_label("comma_clear", "yes", "no")
+    right = {"old": "yes", "new": "no"}
+    assert score_commas(label, None, right)["right"]
+    # The numbers are the same in both files, so a reported change is an error.
+    assert not score_commas(label, {"explanations": []}, right)["right"]
+    assert not score_commas(label, None, {"old": "no", "new": "no"})["right"]
+
+
+def test_a_flipped_sign_must_be_found_in_a_column_with_commas():
+    label = comma_label("comma_clear", "yes", "yes", [{"rule": "sign_flip", "params": {}}])
+    answer = {"old": "yes", "new": "yes"}
+    found = {"explanations": [{"readings": [{"rule": "sign_flip", "params": {}}]}]}
+    assert score_commas(label, found, answer)["right"]
+    assert not score_commas(label, {"explanations": []}, answer)["right"]
+
+
+def test_a_yes_for_the_wrong_file_is_wrong():
+    label = comma_label("comma_no", "no", "no")
+    judged = score_commas(label, None, {"old": "yes", "new": "no"})
+    assert judged == {"right": False, "says_yes": True, "yes_is_right": False}
