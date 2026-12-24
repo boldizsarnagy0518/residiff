@@ -1,0 +1,18 @@
+YOUR TASK
+
+A data pipeline (code that reads input files and writes a table) was changed by one commit.
+The old and the new version of the code ran on exactly the same input, and each wrote one
+table. For each case you get one file about the difference between the two tables. The cases
+come from different projects and have nothing to do with each other.
+
+For each case, say what probably changed in the code.
+
+RULES
+  - Read only this file and the case files you are told to read. Open, list or search nothing
+    else: no other file or folder, no git history, no web. Do not run anything.
+  - Work in the given order. Write down your answer for a case before you open the next one,
+    and do not change it afterwards.
+  - At most 120 words per case, in English. Start with one sentence that names the change in
+    the code that you think is most likely. After that you may add what you base it on.
+  - Commit to one main explanation. If the file does not let you tell, say so instead of
+    guessing: a wrong cause is worse than "I cannot tell".
