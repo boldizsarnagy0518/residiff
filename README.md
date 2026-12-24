@@ -2,9 +2,17 @@
 
 residiff compares two CSV or Parquet tables by key. It is good at naming systematic changes: shifted times, rounded or rescaled numbers, renamed codes, broken encodings. The rows that **no rule explains** come first.
 
-**On real data it explains little.** In two new public tables, 56 of 14,436 changed rows got an explanation. It missed patterns that a person sees at once.
+**On real data it explains little.** In two new public tables, 56 of 14,436 changed rows got an explanation.
 
-Made-up example:
+## Final result
+
+**Development has stopped.** In a test with 12 real code changes, residiff helped to find the cause in 11 cases. But 50 raw changed rows helped in all 12, and there was no case where only residiff helped.
+
+Limits: 12 cases are few, and Claude played all roles in the test. [Full results](bench/causes/RESULT.txt)
+
+## Example
+
+Made-up data, output shortened:
 
 ```
 > residiff orders_old.csv orders_new.csv --key order_id --examples 1
@@ -32,14 +40,7 @@ shipped_at (timestamp): 400 changes
   consistent with any of these, the data does not tell them apart:
     - +1 hour, at any time of the year
     - +1 hour in summer time; no rows show what happens otherwise (EU, US, Israel or Egypt)
-    - +1 hour outside summer time; no rows show what happens in summer time (Australia, New Zealand or Chile)
-    fits 400 of 400 changes (100%)
-    every row it applies to changed
-    example  30   2026-08-03 23:58:29 → 2026-08-04 00:58:29
-    example  60   2026-07-11 16:09:05 → 2026-07-11 17:09:05
-
-note (text): 39 changes
-  no rule fits
+    …
 ```
 
 ## Why I built this
@@ -59,7 +60,7 @@ The last two inspired the new rules, so their gain proves nothing.
 
 Hidden tests on generated data: 15 rules, each at least 99% precision and 94% recall. One limit failed: residiff can make up "renamed codes" around a single real change.
 
-DuckDB finds the same differences twice as fast. The value here is the explanation, not speed. See [RESULTS.md](RESULTS.md).
+DuckDB finds the same differences twice as fast. See [RESULTS.md](RESULTS.md).
 
 ## Use
 
