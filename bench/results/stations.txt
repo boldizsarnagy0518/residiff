@@ -1,0 +1,45 @@
+## Counts: raw files, then residiff
+rows 71804 and 71868, 71804 and 71868
+changed 324, 324
+added 64, 64
+removed 0, 0
+changed cells 393 in 23 columns, columns with another count: []
+
+## Result
+explained 0, ambiguous 0, unexplained 324
+
+## Changes per column
+name: 5 changes, 0 filled in, 0 removed
+slug: 4 changes, 0 filled in, 0 removed
+uic: 2 changes, 1 filled in, 0 removed
+uic8_sncf: 2 changes, 1 filled in, 0 removed
+latitude: 1 changes, 0 filled in, 0 removed
+longitude: 1 changes, 0 filled in, 0 removed
+parent_station_id: 1 changes, 0 filled in, 1 removed
+time_zone: 210 changes, 0 filled in, 0 removed
+is_suggestable: 5 changes, 0 filled in, 0 removed
+distribusion_id: 25 changes, 23 filled in, 0 removed
+distribusion_is_enabled: 23 changes, 0 filled in, 0 removed
+trenitalia_id: 10 changes, 10 filled in, 0 removed
+trenitalia_is_enabled: 3 changes, 0 filled in, 0 removed
+trenitalia_rtvt_id: 45 changes, 43 filled in, 0 removed
+ntv_id: 10 changes, 10 filled in, 0 removed
+ntv_is_enabled: 19 changes, 0 filled in, 0 removed
+benerail_id: 1 changes, 0 filled in, 0 removed
+smt_id: 11 changes, 11 filled in, 0 removed
+smt_is_enabled: 11 changes, 0 filled in, 0 removed
+info:ja: 1 changes, 0 filled in, 0 removed
+info:ko: 1 changes, 0 filled in, 0 removed
+info:ru: 1 changes, 0 filled in, 0 removed
+info:zh: 1 changes, 0 filled in, 0 removed
+
+## Patterns that residiff did not report, found by reading the raw values
+time_zone: {('Europe/Kiev', 'Europe/Kyiv'): 210}
+rows in which only time_zone changed: 210
+stations with Europe/Kiev: 210 before, 0 after
+distribusion: id filled in 23, switched on 23, both 23
+trenitalia: id filled in 10, switched on 1, both 1
+ntv: id filled in 10, switched on 19, both 10
+smt: id filled in 11, switched on 11, both 11
+
+## Up to 50 random explained rows: id | name | changes
