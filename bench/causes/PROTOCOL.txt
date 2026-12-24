@@ -1,0 +1,96 @@
+DOES RESIDIFF EXPLAIN DIFFERENCES CAUSED BY REAL CODE CHANGES?
+
+Written on 2026-12-24, before any of the pipelines was run and before any output was seen.
+CASES.txt has the list and the true causes. Neither file is changed after the first run.
+
+
+QUESTION
+
+residiff was built for differences that come from a change of a system or its code. The
+public tables in RESULTS.md contain mostly manual edits. Here the old and the new version
+of a real pipeline run on the same input, so every difference comes from the code.
+
+
+DECISION RULE (set by the owner of the project)
+
+residiff is worth developing only if
+  - it helps in at least 6 of the 12 cases, AND
+  - in at least 3 cases it helps where the baseline does not.
+Otherwise the project stays closed.
+
+Early stop (set by the owner before the first run): the cases are done in the order of the
+list. If residiff helped in fewer than 2 of the first 6, the experiment stops, and the
+result is a no. This is an early stop, not a proof: with 1 of 6, reaching 6 of 12 would
+still be possible, but very unlikely.
+
+
+WHAT COUNTS
+
+yes          The statement names what the change in the code did, as written under "cause".
+             A developer would look at the right place.
+partly       The statement describes a systematic part of the difference correctly, and says
+             more than "column X changed": which values became what, or in which rows. But
+             the cause is missing or incomplete.
+no           It only says which columns or rows changed, or that the cause is unknown.
+misleading   Its main statement names a wrong cause.
+
+"Helps" means yes or partly. "Does not help" means no or misleading. The same definition is
+used for residiff and for the baseline. The result with "yes" alone is reported, too, but
+does not decide.
+
+
+HOW THE CASES WERE CHOSEN
+
+  - Public projects with an open licence for the code, written with dbt, SQL, pandas or
+    Polars, at most 3 commits per project, at most 3 from the owner's own projects (it is 1).
+  - The commit message or the code says that values in an output table change.
+  - The input is public or in the repository, so that both versions can run on it.
+  - Chosen from commit messages and code alone. No pipeline was run, no output was opened.
+  - The order is the order of the commit hashes. Nobody picked it.
+  - One output table and its key were fixed for every case.
+
+The person who chose the cases (Claude, in the session that also wrote residiff) knows the
+rules of residiff. To make a bias visible, CASES.txt says for each case if a rule of
+residiff fits the change on paper.
+
+
+RUNNING THEM
+
+  - "Old" is the parent of the commit, "new" is the commit. Both read the same input files,
+    those of the old version. If a commit also changes input data, that part is left out.
+  - Third-party code runs only in a container: no network, no privileges, only the folder
+    of the case. Installing packages and downloading input are separate steps before that.
+  - Only the environment may be adapted, the same way for both versions: package versions,
+    paths, credentials, number of threads, and leaving out models or steps that the output
+    does not need. Every adaptation is written down.
+  - Tables of a database are exported to Parquet, files written by a script stay as they are.
+  - residiff is version 0.2.0 as published, with default options and the key of the list.
+  - If a case cannot be run, or old and new are equal, the first unused reserve takes its
+    place in the order. The case and the reason stay in the result table. Nothing else can
+    replace a case.
+
+
+READING THEM
+
+  - Reader 1, a separate session, sees only the report of residiff, one case after another.
+  - Reader 2, another separate session, sees only 50 changed rows, old and new: a random
+    sample (seed 2026) of the rows whose key is in both tables. For every row it gets the
+    changed cells as old and new value, and the unchanged cells. If fewer than 50 rows
+    changed, it gets all of them, filled up to 50 with added and removed rows, marked so.
+  - Both get the same instructions and use the same model. They know that the code of a
+    pipeline changed and the input did not. They do not get the name of the project, the
+    commit or the cause, and must not open any other file. What they opened is checked in
+    the log of the session afterwards.
+  - Each writes at most 120 words per case: what probably changed in the code.
+  - A third agent, which does not know which statement comes from which reader, compares
+    both statements with the true cause, using the definitions above. The order of the two
+    is random in every case.
+
+
+KNOWN LIMITS
+
+  - 12 cases from 7 projects are not a sample. They only show if the idea holds at all.
+  - The change is known to come from code. In practice nobody tells you that.
+  - Readers and judge are the same kind of model as the author of residiff.
+  - The 50 rows are drawn from the changed rows. Finding these needs a comparison, too, but a
+    simple one: a join in SQL.

@@ -1,0 +1,146 @@
+THE 12 CASES, IN THE ORDER OF THE COMMIT HASH
+
+"On paper" says if a rule of residiff fits the change, judged from the code alone.
+
+
+1. Football, missing club names
+   project   github.com/dcaribou/transfermarkt-datasets, dbt and DuckDB, CC0-1.0
+   commit    0804a91d2bcb0ea17232a7c835563a9160a3a024, 2026-02-14
+   message   fix missing club names in cup games by falling back to event data
+   table     games, key game_id
+   cause     Club names were missing for clubs that are not in the table of first-tier clubs,
+             mostly in cup games. They are now filled in from a second source, the names in
+             the events of the games.
+   on paper  no
+
+2. Basketball, new rating formula
+   project   github.com/matsonj/nba-monte-carlo, dbt with Python models and DuckDB, MIT
+   commit    0875518a6da00397b2d5d18d298d46d26a49f2d5, 2024-03-06
+   message   changing elo calc for nba
+   table     nba_elo_rollforward, key game_id
+   cause     The formula of the rating change after a game is new: it depends on the margin of
+             victory, the weight is 20 instead of 25, and the home advantage is 100 instead
+             of 70 points. The ratings before each later game change with it.
+   on paper  no
+
+3. Health records, join on the wrong column
+   project   github.com/OHDSI/dbt-synthea, dbt and DuckDB, Apache-2.0
+   commit    12766d7d4c64b8307b7eb8b1fe82a50675e81f78, 2025-01-30
+   message   fix encounter ID ref
+   table     condition_occurrence, key person_id, condition_start_date, condition_source_value
+             (condition_occurrence_id is a row number and may change between runs)
+   cause     The join to the visits compared the encounter id with the class of the visit, so
+             it never matched, and visit, visit detail and provider were empty. It now uses
+             the encounter id, and these columns are filled.
+   on paper  no
+
+4. Football, club of a player at the date of a valuation
+   project   github.com/dcaribou/transfermarkt-datasets, dbt and DuckDB, CC0-1.0
+   commit    3232e48fa2d71df91872a3cba84eb959be38d601, 2026-02-14
+   message   fix current_club_id mismatch in player_valuations (fixes #137)
+   table     player_valuations, key player_id, date
+   cause     The club of a valuation was the player's club of today for all dates. It now comes
+             from the last transfer before the date of the valuation, with the club of today
+             as a fallback. There is also a new column with the name of the club.
+   on paper  no
+
+5. Health records, 0 as a placeholder
+   project   github.com/OHDSI/dbt-synthea, dbt and DuckDB, Apache-2.0
+   commit    6383f36e7b05d6a8a34403d9538b8ac8e2cf0072, 2025-09-28
+   message   dqd fixes (#149)
+   table     payer_plan_period, key payer_plan_period_id
+   cause     In the columns for concept ids that are not mapped, the constant 0 was replaced by
+             an empty value (NULL), in every row.
+   on paper  yes: null equivalent, or one value replaced everywhere
+
+6. Power plants, efficiency of plants with several units
+   project   github.com/PyPSA/powerplantmatching, pandas, GPL-3.0
+   commit    65e7cdc220b198de826aaeb623d4674d291fe4a1, 2022-08-02
+   message   fix: capacity-weighted efficiency in aggregate units
+   table     units of the OPSD list put together by aggregate_units, key projectID
+   cause     When units are put together to a plant, efficiency times capacity was averaged and
+             then divided by the total capacity, so the efficiency was too small by the
+             number of units. It is now summed, which gives the weighted mean. A result of 0
+             becomes empty.
+   on paper  no: the factor depends on the number of units
+
+7. Powerlifting, attempts of zero weight (the owner's project)
+   project   github.com/boldizsarnagy0518/powerlifting-data-platform, dbt and DuckDB
+   commit    759f600906b67d418892f2d4b533055f99ef365c, 2026-12-23
+   message   Leave out zero-weight attempts and count them
+   table     int_attempt_checks, key result_id, lift
+   cause     A weight of 0 kg now counts as missing, and these lifts get a new reason for
+             being left out, "zero-weight attempt", which comes before all other reasons.
+   on paper  partly: null equivalent for the weights
+
+8. Covid cases, fewer decimals
+   project   github.com/owid/covid-19-data, pandas, CC BY 4.0
+   commit    ac88f1f9092cfe026eb12ea386b03140b9676856, 2022-01-18
+   message   enhance(jhu): round decimals
+   table     COVID-19 - Johns Hopkins University.csv, key Country, Year
+   cause     Rolling averages are rounded to 3 decimals instead of 5. The growth rates are
+             rounded to 1 decimal before they are multiplied by 100, so they are now
+             multiples of 10 percent.
+   on paper  yes: rounding
+
+9. Covid cases, territories
+   project   github.com/owid/covid-19-data, pandas, CC BY 4.0
+   commit    b5531731ac9e6256eece856ade36b4ad1c9e7356, 2022-05-25
+   message   fix(jhu): subregion to region bug
+   table     COVID-19 - Johns Hopkins University.csv, key Country, Year
+   cause     Territories such as Hong Kong or Greenland were counted in the country they
+             belong to, because a copy of the table was prepared but not used. They now have
+             rows of their own, and the numbers of China, the United Kingdom, France, Denmark
+             and the Netherlands are smaller by that.
+   on paper  no
+
+10. Power plants in India, fuel of the plant before
+   project   github.com/wri/global-power-plant-database, Python 2, MIT
+   commit    b8dd3a75db087035f101df03df1f6fc61dd152c8, 2019-04-11
+   message   Fix fuel-stacking bug for IND CEA.
+   table     database_IND.csv, the key is the column with the plant's id
+   cause     For hydro and nuclear plants the second fuel was never set, so they kept the value
+             of the plant before them in the file. It is now empty.
+   on paper  no
+
+11. Covid cases, sums that leak between countries
+   project   github.com/owid/covid-19-data, pandas, CC BY 4.0
+   commit    bd98957197b84a97c501e4db828c1f54fe4b28a5, 2020-05-19
+   message   Fix rolling sum leaking
+   table     the file for charts that ecdc.py writes, key Country, Year
+   cause     The sums over 7 days did not start again for each country, so the first 6 days of
+             a country contained numbers of the country before. They are now empty.
+   on paper  no
+
+12. Football, day and month
+   project   github.com/dcaribou/transfermarkt-datasets, dbt and DuckDB, CC0-1.0
+   commit    e8a197647ec7f16e2e8c25ba6dfb759c3a4d2acc, 2026-02-14
+   message   fix date parsing for ambiguous DD/MM dates in base_games
+   table     games, key game_id
+   cause     Dates are read as day/month first instead of month/day first, so day and month
+             change places if the day is 12 or less. (A later commit shows that this was a
+             mistake for the older seasons.)
+   on paper  yes: day and month swapped
+
+
+RESERVES, used in this order (see PROTOCOL.txt)
+
+R1. American football, new rating formula
+   project   github.com/matsonj/nba-monte-carlo, MIT
+   commit    6d13a64d55ce82245f8d2ab372fe842dd59953b9, 2024-09-11
+   message   update elo adjustment to match 538 model
+   table     nfl_elo_rollforward, key game_id
+   cause     The rating change after a game is multiplied by a factor for the margin of victory,
+             the weight is 20 instead of 60, and the result is a plain win or loss instead of
+             a value graded by the margin. The later ratings change with it.
+   on paper  no
+
+R2. Powerlifting, which of two equal listings counts (the owner's project)
+   project   github.com/boldizsarnagy0518/powerlifting-data-platform, dbt and DuckDB
+   commit    c34e5f5d0acf18fcd157eea118556b7d7ad3e54e, 2026-12-23
+   message   Choose between duplicate listings by content and not by file order
+   table     int_attempt_checks, key result_id, lift
+   cause     If the same lifts are listed twice, the listing that counts is chosen by equipment
+             and bodyweight and no longer by its place in the file. Listings that cannot be
+             used are left out before that choice.
+   on paper  no
