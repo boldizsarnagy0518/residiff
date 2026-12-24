@@ -1,0 +1,91 @@
+## Counts: raw files, then residiff
+changed 1120, 1120
+added 496, 496
+removed 9, 9
+changed cells 3003 in 17 columns, columns with another count: []
+
+## Explanations
+iso_region: 91 cells, 1 reading(s): ['value_mapping']
+
+rows explained completely 60, unexplained 1060, explained cells in rows with other changes 31
+
+## Was each code really renamed?
+AF-LOW -> AF-LOG: 4 cells; airports with AF-LOW in the new file: 0; airports with AF-LOG in the old file: 0
+    regions.csv, old: {'AF-LOW': 'Logar Province'}
+    regions.csv, new: {'AF-LOG': 'Logar Province'}
+CF-VR -> CF-VK: 2 cells; airports with CF-VR in the new file: 0; airports with CF-VK in the old file: 0
+    regions.csv, old: {'CF-VR': 'Vakaga'}
+    regions.csv, new: {'CF-VK': 'Vakaga'}
+GB-U-A -> GB-ENG: 2 cells; airports with GB-U-A in the new file: 0; airports with GB-ENG in the old file: 1267
+    regions.csv, old: {'GB-U-A': '(unassigned)', 'GB-ENG': 'England'}
+    regions.csv, new: {'GB-U-A': '(unassigned)', 'GB-ENG': 'England'}
+IR-32 -> IR-30: 4 cells; airports with IR-32 in the new file: 0; airports with IR-30 in the old file: 0
+    regions.csv, old: {'IR-32': 'Alborz Province'}
+    regions.csv, new: {'IR-30': 'Alborz Province'}
+ZA-NP -> ZA-LP: 79 cells; airports with ZA-NP in the new file: 0; airports with ZA-LP in the old file: 0
+    regions.csv, old: {'ZA-NP': 'Limpopo'}
+    regions.csv, new: {'ZA-LP': 'Limpopo'}
+
+## 50 random rows that are explained completely
+2769 | Alldays Airport | Alldays | ZA-NP -> ZA-LP
+2804 | Louis Trichardt Airport | Louis Trichardt | ZA-NP -> ZA-LP
+2810 | Marble Hall Airport | Marble Hall | ZA-NP -> ZA-LP
+2817 | Nylstroom Airfield | Modimolle | ZA-NP -> ZA-LP
+2823 | Pietersburg Municipal Airport | Polokwane | ZA-NP -> ZA-LP
+2827 | Polokwane International Airport | Polokwane | ZA-NP -> ZA-LP
+5171 | Payam International Airport | Karaj | IR-32 -> IR-30
+27283 | Giyani Airport | Giyani | ZA-NP -> ZA-LP
+30485 | Thohoyandou Airport | Thohoyandou | ZA-NP -> ZA-LP
+31687 | Birao Airport | Birao | CF-VR -> CF-VK
+32084 | Ouanda Djallé Airport | Ouanda Djallé | CF-VR -> CF-VK
+35362 | Kutub Khel Airport | Kutub Khel | AF-LOW -> AF-LOG
+35375 | Logar Airport |  | AF-LOW -> AF-LOG
+41260 | Ulusaba Airport | Ulusaba | ZA-NP -> ZA-LP
+41262 | Londolozi Airport | Londolozi | ZA-NP -> ZA-LP
+41263 | Arathusa Safari Lodge Airport | Arathusa | ZA-NP -> ZA-LP
+41265 | Montrose Airport | Montrose | ZA-NP -> ZA-LP
+41266 | Thabazimbi Airport | Thabazimbi | ZA-NP -> ZA-LP
+41276 | Ranch Motel Airport | Polokwane | ZA-NP -> ZA-LP
+41277 | Babala Lodge Airport | Fahad Game Reserve | ZA-NP -> ZA-LP
+41278 | Baltimore Airport | Baltimore | ZA-NP -> ZA-LP
+41279 | Bergtop Airport | Waterpoort | ZA-NP -> ZA-LP
+41280 | Swartwater Highway Strip Airport | Swartwater | ZA-NP -> ZA-LP
+41281 | Alldays (Greater Kuduland) Airport | Alldays | ZA-NP -> ZA-LP
+41283 | Avarel Airport | Mopane | ZA-NP -> ZA-LP
+41604 | Khoka Moya Airport | Khoka Moya | ZA-NP -> ZA-LP
+41606 | Inyati Airport | Inyati | ZA-NP -> ZA-LP
+299605 | Winterveldt Mine Airport | Doornbosch | ZA-NP -> ZA-LP
+310585 | Zebula Airstrip | Bela-Bela | ZA-NP -> ZA-LP
+323205 | Shingwedzi Camp Airstrip | Shingwedzi | ZA-NP -> ZA-LP
+323206 | Letaba Rest Camp Airstrip |  | ZA-NP -> ZA-LP
+323208 | Mutele-Masisi Airport | Mutele | ZA-NP -> ZA-LP
+341243 | Mohammad Agha Wuluswali Airport | Mohammad Agha | AF-LOW -> AF-LOG
+345670 | Thaba Tholo Airport |  | ZA-NP -> ZA-LP
+345901 | Welgevonden Western Airstrip | Welgevonden Game Reserve | ZA-NP -> ZA-LP
+345904 | Marataba Airport |  | ZA-NP -> ZA-LP
+345914 | Palala Airfield | Groblersbrug | ZA-NP -> ZA-LP
+345921 | Shambala Game Estate Heliport | Shambala Game Estate | ZA-NP -> ZA-LP
+345924 | Paperbark Lodge Helipad | Paperbark Lodge | ZA-NP -> ZA-LP
+346457 | Marula Game Lodge Heliport | Motetema | ZA-NP -> ZA-LP
+349458 | Fath Airport | Fardis | IR-32 -> IR-30
+355038 | Sandringham Farm Airstrip |  | ZA-NP -> ZA-LP
+356249 | Sirkel N Airport | Baltimore | ZA-NP -> ZA-LP
+356250 | Kokomori Airport | Groblersbrug | ZA-NP -> ZA-LP
+595525 | Gravelotte Mine Airstrip | Gravelotte | ZA-NP -> ZA-LP
+595526 | Selati Airstrip | Gravelotte | ZA-NP -> ZA-LP
+595527 | Mica Village Airstrip | Gravelotte | ZA-NP -> ZA-LP
+595528 | Garonga Airstrip | Phalaborwa | ZA-NP -> ZA-LP
+597143 | Karaj |  | IR-32 -> IR-30
+610456 | RNAS Culham | Clifton Hampden | GB-U-A -> GB-ENG
+
+## Patterns that residiff did not report
+1. Coordinates rounded to 6 decimals
+latitude_deg: 211 of 560 changes (38%)
+longitude_deg: 211 of 557 changes (38%)
+rows in which nothing else changed: 11
+latitudes with more than 6 decimals in the old file: 14736, unchanged in the new file: 14384
+2. icao_code filled in with a copy of gps_code
+missing icao_code filled in: 244, equal to the old gps_code: 216
+rows in which nothing else changed: 82
+3. Codes removed when an airport was closed
+gps_code removed: 186, airport closed at the same time: 115
